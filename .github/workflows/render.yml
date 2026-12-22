@@ -5,7 +5,7 @@ on:
       scene: { description: scene folder, default: a001 }
       scale: { description: '% of 1080x1920', default: '50' }
       samples: { description: samples per pixel, default: '14' }
-      chunks: { description: 'first-last frames per machine', default: '0-19 20-39 40-59 60-77 78-94 95-113 114-132 133-151 152-170 171-188 189-206 207-226 227-246 247-265 266-284 285-306 307-328 329-350 351-372 373-395' }
+      chunks: { description: 'first-last frames per machine', default: '0-19 20-39 40-59 60-77 78-94 95-117 118-140 141-163 164-185 186-206 207-226 227-246 247-265 266-284 285-306 307-329 330-352 353-375 376-398 399-419' }
 permissions:
   contents: read
 jobs:

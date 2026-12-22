@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 import scene as S
 
 FPS = 24
-SHOTS = [("eat", 0.0, 2.5), ("spit", 2.5, 3.95), ("knees", 3.95, 8.6), ("drink", 8.6, 11.85), ("bugatti", 11.85, 16.5)]
+SHOTS = [("eat", 0.0, 2.5), ("spit", 2.5, 3.95), ("knees", 3.95, 8.6), ("drink", 8.6, 11.85), ("bugatti", 11.85, 17.5)]
 a = S.args
 OUTDIR, F0, F1 = a[1], int(a[4]), int(a[5])
 STEP = int(a[6]) if len(a) > 6 else 1
@@ -185,7 +185,7 @@ def make_bird():
     jaw = B["jaw"] = track(empty("jaw", (0.6, 0, -0.17), head))
     beak(jaw, orange, False)
     B["tongue"] = track(empty("tg", (0.1, 0, 0.0), jaw))
-    sphere("tongueb", (0.36, 0, 0.02), (0.4, 0.17, 0.05), S.TONGUE, B["tongue"])
+    sphere("tongueb", (0.3, 0, 0.075), (0.34, 0.16, 0.055), S.TONGUE, B["tongue"])
     sphere("throat", (0.02, 0, -0.01), (0.12, 0.27, 0.17), S.MOUTH, up)
     for i, x in enumerate((0.12, -0.05, -0.22)):
         q = sphere("crest", (x - 0.13, 0, 0.86 - i * 0.03), (0.09, 0.05, 0.3 - i * 0.04), blue, head, 16, 10)
@@ -202,7 +202,7 @@ def bird_pose(B, pitch=0.0, neck=0.0, head=0.0, yaw=0.0, jaw=0.0, lid=0.0, look=
     put(B["head"], rot=(roll, head, yaw))
     put(B["beak"], rot=(0, -jaw * 0.35, 0))
     put(B["jaw"], rot=(0, jaw * 0.75, 0))
-    put(B["tongue"], rot=(0, tongue * 0.25, 0), scale=(0.75 + tongue * 1.3, 1, 1))
+    put(B["tongue"], rot=(0, -0.05 - tongue * 0.16, 0), scale=(0.85 + tongue * 0.2, 1, 1 + 0.3 * tongue))
     for w, s in B["wings"]:
         put(w, rot=(s * wing, 0, 0))
     for c in B["cheeks"]:
@@ -241,11 +241,40 @@ def walk(H, t, speed=7.0, amp=0.35):
 
 
 def smoke_mat():
-    return mat("smoke", (0.93, 0.93, 0.95), 0.95, sss=0.3)
+    """soft, see-through edges + noise, so the balls melt into one cloud"""
+    m = mat("smoke", (0.86, 0.86, 0.89), 1.0)
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    out = next(n for n in N if n.type == "OUTPUT_MATERIAL")
+    lw, no, ma, ramp, tr, mx = (N.new("ShaderNode" + k) for k in ("LayerWeight", "TexNoise", "Math", "MapRange", "BsdfTransparent", "MixShader"))
+    lw.inputs[0].default_value = 0.5
+    S.bsdf(m).inputs["Emission Color"].default_value, S.bsdf(m).inputs["Emission Strength"].default_value = (0.9, 0.92, 1, 1), 0.2  # light goes through smoke
+    tc = N.new("ShaderNodeNewGeometry")
+    L.new(tc.outputs["Position"], no.inputs["Vector"])
+    no.inputs["Scale"].default_value, no.inputs["Detail"].default_value = 2.6, 4
+    ma.operation, ma.inputs[1].default_value = "MULTIPLY_ADD", 0.75
+    L.new(no.outputs[0], ma.inputs[0])
+    L.new(lw.outputs["Facing"], ma.inputs[2])
+    ramp.inputs[1].default_value, ramp.inputs[2].default_value, ramp.inputs[3].default_value, ramp.inputs[4].default_value = 0.3, 0.95, 0.12, 1.0
+    L.new(ma.outputs[0], ramp.inputs[0])
+    L.new(ramp.outputs[0], mx.inputs[0])
+    L.new(S.bsdf(m).outputs[0], mx.inputs[1])
+    L.new(tr.outputs[0], mx.inputs[2])
+    L.new(mx.outputs[0], out.inputs[0])
+    return m
 
 
 def puffs(n, m, seed=0):
-    return [(track(sphere("puff", (0, 0, -5), 1, m, None, 20, 14)), random.Random(seed * 1000 + i)) for i in range(n)]
+    tex = bpy.data.textures.get("lump") or bpy.data.textures.new("lump", "CLOUDS")
+    tex.noise_scale = 0.55
+    out = []
+    for i in range(n):
+        o = track(sphere("puff", (0, 0, -5), 1, m, None, 28, 20))
+        d = o.modifiers.new("d", "DISPLACE")  # lumpy, not a ball
+        d.texture, d.strength, d.mid_level = tex, 0.75, 0.5
+        o.rotation_euler = (i * 1.3, i * 2.1, i * 0.7)
+        out.append((o, random.Random(seed * 1000 + i)))
+    return out
 
 
 def burst(ps, t, t0, centre, size=1.0, spread=1.6, life=0.9, up=0.6):
@@ -298,23 +327,28 @@ def shot_eat():
     S.garden()
     bug, bird = make_bug(), make_bird()
     BS, BP, BA = 1.3, Vector((-1.9, 1.75, 0)), -0.86
-    end = Vector((0.55, -1.05, 0))
+    end = Vector((0.55, -1.05, 0))  # the ladybug sits here, minding its own business
+    far = BP - Vector((math.cos(BA), math.sin(BA), 0)) * 4.6
+    HOPS = ((-0.1, 0.36), (0.4, 0.76), (0.8, 1.14))
 
     def pose(t):
-        k = cl(t / 1.55)
-        p = vlerp((-0.6, -3.1, 0), end, k)
+        p = end
+        hop = sum(ease(t, *h) for h in HOPS) / 3
+        air = sum(bump(t, *h) for h in HOPS)
+        squash = sum(bump(t, h[1] - 0.02, h[1] + 0.12) for h in HOPS)
         seen = ease(t, 1.35, 1.5)  # it notices: freezes, looks up
         gone = ease(t, 1.86, 2.0)
         reach = ease(t, 1.5, 1.82) - ease(t, 2.02, 2.4)
         anticip = bump(t, 1.2, 1.62)
-        put(bird["root"], BP, (0, 0, BA), BS)
+        put(bird["root"], vlerp(far, BP, hop) + Vector((0, 0, 0.95 * air)), (0, 0, BA), (BS * (1 + 0.05 * squash), BS * (1 + 0.05 * squash), BS * (1 - 0.09 * squash)))
         bird_pose(bird, pitch=-0.22 * anticip + 1.75 * reach + 0.05 * math.sin(t * 5) * (1 - reach), neck=-0.35 * reach + 0.12 * anticip,
                   head=0.32 - 0.82 * reach, jaw=1.15 * (ease(t, 1.5, 1.72) - ease(t, 1.9, 2.0)),
-                  lid=0.12 if t < 1.0 else 0.0, look=(0.0, -0.22 * (1 - reach)), wing=0.1 + 0.9 * reach, cheeks=1 + 0.55 * gone)
-        put(bug["root"], p + Vector((0, 0, abs(math.sin(t * 11)) * 0.05 * (1 - seen) + 0.55 * gone)), (0, 0, 0.75 - 0.75 * ease(t, 0.3, 1.4)), 1 - gone)
-        put(bug["head"], rot=(0, -0.28 * seen, 0.35 * seen + 0.08 * math.sin(t * 6)))
-        walk(bug, t if t < 1.4 else 1.4)
-        eyes_pose(bug["eyes"], 0.1 * (1 - seen), (0.3 * seen, 0.25 * seen), 1 + 0.16 * seen)
+                  lid=0.12 if t < 1.0 else 0.0, look=(0.0, -0.22 * (1 - reach)), wing=0.1 + 0.9 * reach + air * (0.75 + 0.55 * math.sin(t * 44)), cheeks=1 + 0.55 * gone)
+        put(bug["root"], p + Vector((0, 0, 0.55 * gone)), (0, 0, 0.28), 1 - gone)
+        put(bug["body"], rot=(0.05 * math.sin(t * 8) * (1 - seen), 0, 0), scale=(1, 1, 1 + 0.035 * math.sin(t * 16) * (1 - seen)))
+        put(bug["head"], rot=(0.16 * math.sin(t * 8) * (1 - seen), -0.28 * seen, 0.45 * seen - 0.3 * (1 - seen)))
+        walk(bug, 0, 0, 0.0)
+        eyes_pose(bug["eyes"], max(0.1 * (1 - seen), bump(t, 0.55, 0.7)), (0.4 * seen - 0.25 * (1 - seen), 0.25 * seen), 1 + 0.16 * seen)
         cam((12.6 - 0.35 * t, -0.2, 3.3), (-0.4, 0.28, 2.35 - 0.12 * t), 43, 0.2, (0.4, -0.6, 1.2))
     return pose
 
@@ -445,7 +479,7 @@ def shot_drink():
     oil = mat("oil", (0.16, 0.055, 0.004), 0.05, coat=1)
     stream = track(sphere("stream", (0, 0, -9), 1, oil, None, 24, 16))
     drips = [track(sphere("dp", (0, 0, -9), 1, oil, None, 14, 10)) for _ in range(12)]
-    heading = 0.62
+    heading = 1.12
     R = Matrix.Rotation(heading, 3, "Z")
 
     def pose(t):
@@ -498,11 +532,13 @@ def shot_bugatti():
     S.garden()
     bug, car, bird = make_bug(), make_bug(True), make_bird()
     sm = smoke_mat()
-    boom, exh, exh2 = puffs(46, sm, 1), puffs(34, sm, 2), puffs(26, sm, 3)
+    boom, exh, exh2 = puffs(70, sm, 1), puffs(54, sm, 2), puffs(44, sm, 3)
+    fl_o, fl_i = mat("flameo", (1.0, 0.2, 0.008), 0.5, emit=3.2), mat("flamei", (1.0, 0.75, 0.25), 0.5, emit=9)
+    flames = [(track(sphere("fo", (0, 0, -9), 1, fl_o, None, 20, 14)), track(sphere("fi", (0, 0, -9), 1, fl_i, None, 20, 14)), s) for s in (1, -1)]
     heading = 0.6
     R = Matrix.Rotation(heading, 3, "Z")
     base = Vector((-0.2, 0.1, 0))
-    POOF, OPEN, GO = 0.68, 0.98, 2.75
+    POOF, OPEN, GO, LIM = 0.68, 0.98, 3.75, 2.6  # LIM: launch control, "watatata"
 
     def drive(t):
         if t < GO:
@@ -524,7 +560,7 @@ def shot_bugatti():
         eyes_pose(bug["eyes"], 0, (0.3 * math.sin(t * 45), 0.2 * math.cos(t * 50)), 1.12 + 0.25 * sh)
         # …and is a car
         pop = 0 if t < POOF else 0.35 + 0.65 * back(t, POOF, POOF + 0.3, 2.6)
-        rev = ease(t, 1.55, 1.75) * (1 - ease(t, GO, GO + 0.1))
+        rev = (0.45 * bump(t, 1.6, 2.2) + ease(t, LIM - 0.1, LIM + 0.05)) * (1 - ease(t, GO, GO + 0.1))
         jig = Vector((0, 0.018 * math.sin(t * 95), 0.022 * abs(math.sin(t * 80)))) * rev
         x = drive(t)
         hop = 0.55 * bump(t, POOF, POOF + 0.34)
@@ -534,7 +570,7 @@ def shot_bugatti():
         flap = 0.05 * math.sin(t * 40) * rev
         for (h, s) in zip(car["hinges"], (1, -1)):
             put(h, rot=(s * 0.35 * op, (0.62 + flap) * op, -s * 1.15 * op))
-        spin = 26 * max(0, t - 1.6) * ease(t, 1.55, 1.9) + 20 * max(0, t - GO)
+        spin = 26 * max(0, t - LIM) * ease(t, LIM, LIM + 0.35) + 20 * max(0, t - GO)
         for w, s in car["wheels"]:
             m = Matrix.Rotation(-math.pi / 2 * s, 4, "X") @ Matrix.Rotation(-spin * s if s > 0 else spin, 4, "Z")
             w.rotation_mode = "QUATERNION"
@@ -546,15 +582,23 @@ def shot_bugatti():
         put(l, rot=(0, -0.25 + 1.6 * wink, 0))
         # smoke
         burst(boom, t, POOF - 0.06, base + Vector((0.3, 0, 0.7)), 1.5, 2.1, 0.62)
-        trail(exh, t, 1.6, GO + 0.45, tailpos, 0.62, 0.62, tuple(R @ Vector((-1.4, 0, 0.75))))
+        trail(exh, t, GO - 0.12, GO + 0.45, tailpos, 0.62, 0.62, tuple(R @ Vector((-1.4, 0, 0.75))))
+        for i, (fo, fi, s) in enumerate(flames):  # it bangs on the limiter, 13 times a second
+            pw = ((t - LIM) * 13 + 0.5 * i) % 1
+            k = (1 - pw) ** 1.5 if LIM < t < GO + 0.3 else 0
+            d = Vector((-0.72, -0.55 - 0.12 * i, 0.3 + 0.16 * i)).normalized()  # out to the side, where the camera sees them
+            w = base + R @ (Vector((x - 1.95, -0.62, 0.42 + 0.12 * i)) + d * 1.1 * k) + jig
+            rt = (R @ d).to_track_quat("X", "Z").to_euler("XYZ", fo.rotation_euler)
+            put(fo, w if k > 0.05 else (0, 0, -9), rt, (1.15 * k, 0.32 * k, 0.32 * k))
+            put(fi, w - R @ d * 0.45 * k if k > 0.05 else (0, 0, -9), rt, (0.72 * k, 0.2 * k, 0.2 * k))
         burst(exh2, t, GO + 0.02, base + Vector((-1.6, -0.7, 0.7)), 2.3, 2.4, 1.15, 1.2)
         # the bird, watching from behind; it takes all the dust
         BP = Vector((-3.7, -1.55, 0))
         hit = 1 if t > GO + 0.28 else 0
         put(bird["root"], BP, (0, 0, 0.12), 1.12)
         wow = ease(t, POOF, POOF + 0.2)
-        cough = bump(t, 3.95, 4.15) + bump(t, 4.22, 4.4)
-        bl = bump(t, 3.6, 3.72) + bump(t, 3.78, 3.9)
+        cough = bump(t, 4.95, 5.15) + bump(t, 5.22, 5.4)
+        bl = bump(t, 4.6, 4.72) + bump(t, 4.78, 4.9)
         bird_pose(bird, pitch=-0.12 * wow * (1 - hit) + 0.16 * cough, neck=0.1 * cough, head=0.18, yaw=0.12, jaw=0.75 * wow * (1 - hit) + 0.1 * hit + 0.6 * cough,
                   lid=bl if hit else 0.0, look=(0.1 * (1 - hit), -0.12 * (1 - hit)), wing=0.35 * wow * (1 - hit) + 0.05, eye=1 + 0.22 * wow)
         for v in bird["dust"]:
@@ -563,7 +607,8 @@ def shot_bugatti():
         jx, jz = math.sin(t * 83) * rum, math.cos(t * 71) * rum
         z = ease(t, GO + 0.5, GO + 1.0)  # end: settle on the dusty bird
         p = vlerp((11.6 - 0.5 * ease(t, 0.7, 1.4), -1.1, 3.3), (8.6, -1.3, 3.4), z) + Vector((0, jx, jz))
-        cam(p, vlerp((-0.2, 0.2, 1.75), (-3.5, -1.5, 2.75), z), lerp(48, 56, z), 0.2, vlerp((1.4, 0.7, 1.0), (-3.0, -1.5, 3.0), z))
+        side = 0.45 * (ease(t, LIM - 0.35, LIM) - ease(t, GO, GO + 0.35))  # make room for the flames
+        cam(p + Vector((0.9 * side, -side, 0)), vlerp((-0.2, 0.2 - side, 1.75), (-3.5, -1.5, 2.75), z), lerp(48, 56, z), 0.2, vlerp((1.4, 0.7, 1.0), (-3.0, -1.5, 3.0), z))
     return pose
 
 
@@ -586,6 +631,7 @@ for f in range(F0 - 1, F1 + 2):
         c.keyframe_insert(path, frame=f)
 
 S.render_settings()
+S.scene.cycles.transparent_max_bounces = 24
 r = S.scene.render
 r.fps = FPS
 r.use_persistent_data = True
