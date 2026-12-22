@@ -12,9 +12,8 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 
 import scene as S
 
-FPS = 24
-SHOTS = [("man", 0, 1.5), ("push", 1.5, 3.8), ("grow", 3.8, 7.1), ("sixteen", 7.1, 9.3), ("eiffel", 9.3, 12.1), ("sees", 12.1, 13.3),
-         ("time", 13.3, 14.7), ("fall", 14.7, 15.75), ("both", 28.55, 30.3), ("one", 30.3, 33.35), ("choose", 33.35, 37.2)]
+FPS = 30
+SHOTS = [("push2", 0, 1.1), ("grow2a", 1.1, 2.3), ("grow2b", 2.3, 3.4), ("eif2", 3.4, 4.7), ("slam", 4.7, 5.4), ("one2", 17.0, 19.1), ("choose2", 19.1, 22.4)]   # v2, owner 2026-12-23: straight on the push, no man, faster
 a = S.args
 OUTDIR, F0, F1 = a[1], int(a[4]), int(a[5])
 STEP = int(a[6]) if len(a) > 6 else 1
@@ -640,6 +639,179 @@ def shot_choose():
         P(H, (0.55 * w * go, -1.25, 0), 0.0, head=(0, -0.3 * (1 - open_) - 0.05, 0), **(step(t * 6.2, 0.24, 0.08) if t > 2.7 else {}))
         k = ease(t, 0, 3.8)
         j = 0.06 * bump(t, 3.05, 3.3)
+        cam((-5.4 - 1.2 * k, -2.7, 1.35 + 0.5 * k + j), (3.4, -0.5, 2.7 + j), 28, 0.0012, (0, -1.2, 1.2))
+    return pose
+
+
+# ---------------------------------------------------------------- v2: fast opening
+def shot_push2():
+    room(levels=((0.01, 0.35), (0.1, 0.55), (1.0, 1.0)), shift=0.545)
+    area((0.25, -0.35, 0.6), (0.01, 0, 0), 4.6, 0.18, (0.95, 0.98, 1), False)
+    area((-0.3, 0.5, 0.3), (0.01, 0, 0.01), 2.4, 0.2, (0.4, 0.7, 1), False)
+    c, fg, hit, beat = Chain(1, 11), finger(), 0.3, 0.13
+
+    def pose(t):
+        x = lerp(-0.0085, -DD * 0.005 - 0.0002, ease(t, 0.0, hit - 0.02) ** 1.5) + 0.0024 * ease(t, hit - 0.08, hit + 0.08) - 0.03 * ease(t, hit + 0.16, hit + 0.42)
+        put(fg, (x, 0, 0.0036 + 0.003 * (1 - ease(t, 0, 0.2))))
+        c.pose(t, hit - 0.05, beat)
+        f = max(0, (t - hit) / beat)
+        x, h = c.at(f * 0.95)
+        k = ease(t, 0, 0.3)
+        d = max(0.04 - 0.008 * k, h * 4.2)
+        a_ = lerp(-1.25, -0.95, t / 1.1)
+        j = 0.0006 * bump(t, hit, hit + 0.12)
+        cam((x + d * math.cos(a_), d * math.sin(a_), max(0.0135, h * 1.5) + j), (x + h * 0.6, 0, max(0.0042, h * 0.6)), 38, 0.008, (x + h * 0.3, 0, h * 0.5))
+    return pose
+
+
+def shot_grow2a():
+    """flying over the wave"""
+    room(size=9, levels=((0.01, 0.3), (0.1, 0.6), (1.0, 1.0)), shift=0.545)
+    area((3, -4, 6), (1, 0, 0), 700, 2.5, (0.95, 0.98, 1), False)
+    area((-4, 4, 4), (1, 0, 0), 420, 2, (0.35, 0.65, 1), False)
+    c, beat = Chain(3, 17), 0.15
+
+    def pose(t):
+        c.pose(t, -0.3, beat)
+        f = (t + 0.3) / beat
+        x, h = c.at(f + 0.6)
+        k = t / 1.2  # flying over the wave from behind: the fallen ones under us, the next ones rise in front
+        cam((x - h * 5.2, -h * lerp(1.6, 0.5, k), h * lerp(6.4, 4.6, k)), (x + h * 1.6, 0, h * 0.3), 27, 0.004, (x, 0, h * 0.5), lerp(0.28, -0.06, k))
+    return pose
+
+
+def shot_grow2b():
+    """from the ground, beside them: they become walls"""
+    room(size=34, levels=((0.1, 0.35), (1.0, 1.0)), shift=0.545)
+    area((6, -6, 9), (4, 0, 0), 2200, 3, (0.95, 0.98, 1), False)
+    area((-4, 6, 6), (3, 0, 1), 1100, 2.5, (0.35, 0.65, 1), False)
+    c, beat = Chain(8, 19), 0.15
+
+    def pose(t):
+        c.pose(t, -0.2, beat)
+        f = (t + 0.2) / beat
+        x, h = c.at(f + 0.9)
+        a_ = lerp(-1.0, -0.62, t / 1.1)
+        d = h * 3.6
+        j = 0.012 * h * math.sin(t * 41)
+        cam((x + d * math.cos(a_), d * math.sin(a_), h * 0.32 + j), (x + h * 0.2, 0, h * 0.72 + j), 24, 0.003, None, 0.05)
+    return pose
+
+
+def eif_set():
+    room(size=26, levels=((0.5, 1.0),))
+    area((5, -7, 9), (0, 0, 1.5), 2600, 3, (1, 0.96, 0.9), False)
+    area((-6, 5, 5), (0, 0, 2), 1300, 3, (0.35, 0.65, 1), False)
+    e = eiffel()
+    e.location, e.rotation_euler = (1.05, -0.95, 0), (0, 0, 0.35)
+    ds = [domino(29), domino(28)]
+    for d, n in zip(ds, (29, 28)):
+        put(d, scale=hgt(n) / 100)
+
+    def fall(th, t28):
+        put(ds[0], (-0.35, 0.75, 0), (0, th, 0))
+        put(ds[1], (-0.35 - DD * 4.26 - GAP * 2.84, 0.75, 0), (0, min(t28, touch(th)), 0))
+    return fall
+
+
+def shot_eif2():
+    fall = eif_set()
+
+    def pose(t):
+        fall(0.62 * cl((t - 0.45) / 0.95) ** 2.0, cl((t + 0.35) / 0.95) ** 2.4 * math.pi / 2)
+        k = ease(t, -0.15, 0.75)
+        j = 0.03 * bump(t, 0.45, 0.6)
+        cam((lerp(1.9, 2.9, k), lerp(-3.4, -8.0, k), lerp(0.12, 0.35, k) + j), (lerp(0.8, 0.45, k), -0.2, lerp(2.4, 1.95, k) + j), 27, 0.0015, (0.5, -0.5, 1.5), 0.05 * (1 - k))
+    return pose
+
+
+def shot_slam():
+    """under the giant: it comes down on the camera"""
+    fall = eif_set()
+    area((4.5, -2.5, 0.5), (0.6, 0.5, 2.2), 700, 1.5, (0.8, 0.9, 1), False)
+
+    def pose(t):
+        th = lerp(0.62, 1.53, cl(t / 0.68) ** 1.7)
+        fall(th, 1.4)
+        j = 0.02 * math.sin(t * 60) * t
+        cam((3.0, -0.35 + j, 0.1), (0.2, 0.25 + j, lerp(2.0, 1.1, t / 0.7)), 20, 0.003, (1.0, 0, 1.5), 0.08 + 0.1 * t)
+    return pose
+
+
+def shot_one2():
+    room(size=9, levels=((0.01, 0.3), (0.1, 0.6), (1.0, 1.0)), shift=0.545)
+    area((0.3, 0.3, 0.6), (0.01, 0, 0), 1.5, 0.18, (1, 0.88, 0.7), False)
+    area((3, 4, 6), (1, 0, 0), 1700, 2.5, (1, 0.8, 0.55), False)
+    area((5, -4, 3), (1, 0, 0), 320, 2, (0.5, 0.75, 1), False)
+    c, fg, hit, beat = Chain(1, 17), finger(), 0.24, 0.148
+
+    def pose(t):
+        x = lerp(-0.03, -DD * 0.005 - 0.0002, ease(t, -0.25, hit - 0.02)) + 0.0024 * ease(t, hit - 0.08, hit + 0.08) - 0.03 * ease(t, hit + 0.16, hit + 0.42)
+        put(fg, (x, 0, 0.0036 + 0.01 * (1 - ease(t, -0.25, 0.2))))
+        c.pose(t, hit - 0.05, beat)
+        x, h = c.at(max(0, (t - hit - 0.05) / beat) * 0.98)
+        h = max(h, 0.0062)
+        a_ = lerp(-1.95, -2.35, t / 2.1)
+        d = h * 5.6
+        cam((x + d * math.cos(a_), d * math.sin(a_), h * 1.9), (x + h * 0.7, 0, h * 0.7), 36, 0.006)
+    return pose
+
+
+def shot_choose2():
+    """the giant falls away from him, into the light"""
+    bg = room(size=60, levels=((1.0, 1.0),), wall=False)
+    sun = area((26, 0, 9), (0, 0, 2), 0, 7, (1, 0.72, 0.42), False)
+    area((-6, -8, 10), (0, 0, 1), 1500, 2.5, (0.85, 0.93, 1))
+    c = Chain(14, 18)
+    for i in range(len(c.x)):
+        c.x[i] += 1.4
+    big = domino(19)
+    put(big, scale=G)
+    H = figure()
+    nt = S.scene.world.node_tree
+    N, L = nt.nodes, nt.links
+    tc, sep, ramp = N.new("ShaderNodeTexCoord"), N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeValToRGB")
+    L.new(tc.outputs["Generated"], sep.inputs[0])
+    L.new(sep.outputs["Z"], ramp.inputs[0])
+    cr = ramp.color_ramp
+    cr.elements[0].position, cr.elements[0].color = 0.0, (1.0, 0.42, 0.13, 1)
+    cr.elements[1].position, cr.elements[1].color = 0.55, (0.006, 0.03, 0.12, 1)
+    for ps, co in ((0.1, (0.75, 0.22, 0.16, 1)), (0.26, (0.12, 0.09, 0.26, 1))):
+        cr.elements.new(ps).color = co
+    L.new(ramp.outputs[0], bg.inputs[0])
+    sm = mat("sunm", (0, 0, 0), 1.0)  # a soft glowing ball: bright centre, edge melts into the sky
+    nt = sm.node_tree
+    N, L = nt.nodes, nt.links
+    lw, rp, em, tr, mx = (N.new("ShaderNode" + k) for k in ("LayerWeight", "ValToRGB", "Emission", "BsdfTransparent", "MixShader"))
+    lw.inputs[0].default_value = 0.5
+    rp.color_ramp.elements[0].position, rp.color_ramp.elements[0].color = 0.0, (1, 1, 1, 1)
+    rp.color_ramp.elements[1].position, rp.color_ramp.elements[1].color = 0.85, (0, 0, 0, 1)
+    rp.color_ramp.elements.new(0.22).color = (0.75, 0.75, 0.75, 1)
+    rp.color_ramp.elements.new(0.32).color = (0.2, 0.2, 0.2, 1)
+    em.inputs[0].default_value = (1, 0.72, 0.36, 1)
+    L.new(lw.outputs["Facing"], rp.inputs[0])
+    L.new(rp.outputs[0], mx.inputs[0])
+    L.new(tr.outputs[0], mx.inputs[1])
+    L.new(em.outputs[0], mx.inputs[2])
+    L.new(mx.outputs[0], next(n for n in N if n.type == "OUTPUT_MATERIAL").inputs[0])
+    track(sphere("sunb", (95, -4, 13), 24, sm, None, 64, 40))
+    em = em.inputs[1]
+    DATA.extend([(sun.data, "energy"), (em, "default_value"), (bg.inputs[1], "default_value")])
+
+    def pose(t):
+        px = c.x[-1] + GAP * hgt(18) + DD * G + 0.2
+        c.pose(t, -0.95, 0.3)
+        q = cl((t - 0.35) / 1.55)
+        th = q ** 2.3 * math.pi / 2
+        put(big, (px, 0, 0), (0, th, 0))
+        open_ = ease(t, 0.7, 1.8)  # it no longer blocks the light
+        sun.data.energy, em.default_value = 200 + 5200 * open_, 0.7 + 1.1 * open_
+        bg.inputs[1].default_value = 0.28 + 0.75 * open_
+        go = ease(t, 2.0, 2.4)
+        w = max(0, t - 2.1)
+        P(H, (0.55 * w * go, -1.25, 0), 0.0, head=(0, -0.3 * (1 - open_) - 0.05, 0), **(step(t * 6.2, 0.24, 0.08) if t > 2.1 else {}))
+        k = ease(t, 0, 3.2)
+        j = 0.06 * bump(t, 1.88, 2.15)
         cam((-5.4 - 1.2 * k, -2.7, 1.35 + 0.5 * k + j), (3.4, -0.5, 2.7 + j), 28, 0.0012, (0, -1.2, 1.2))
     return pose
 
