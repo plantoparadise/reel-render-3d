@@ -5,7 +5,7 @@ on:
       scene: { description: scene folder, default: a001 }
       scale: { description: '% of 1080x1920', default: '50' }
       samples: { description: samples per pixel, default: '14' }
-      chunks: { description: 'first-last frames per machine', default: '0-19 20-39 40-59 60-77 78-94 95-117 118-140 141-163 164-185 186-206 207-226 227-246 247-265 266-284 285-306 307-329 330-352 353-375 376-398 399-419' }
+      chunks: { description: 'first-last frames per machine', default: '0-29 30-59 60-77 78-94 95-117 118-140 141-163 164-185 186-206 207-226 227-246 247-265 266-284 285-306 307-329 330-352 353-375 376-398 399-417 418-436' }
 permissions:
   contents: read
 jobs:
@@ -35,7 +35,9 @@ jobs:
       - name: Blender
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 >/dev/null
-          curl -sfL --retry 4 "https://download.blender.org/release/Blender5.3/blender-$V-linux-x64.tar.xz" | tar xJ -C "$HOME"
+          sleep $((RANDOM % 25))
+          curl -sSfL --retry 10 --retry-all-errors --retry-delay 8 -C - -o /tmp/b.tar.xz "https://download.blender.org/release/Blender5.3/blender-$V-linux-x64.tar.xz"
+          tar xJf /tmp/b.tar.xz -C "$HOME"
       - name: render
         run: |
           set -o pipefail

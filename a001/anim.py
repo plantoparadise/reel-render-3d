@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 import scene as S
 
 FPS = 24
-SHOTS = [("eat", 0.0, 2.5), ("spit", 2.5, 3.95), ("knees", 3.95, 8.6), ("drink", 8.6, 11.85), ("bugatti", 11.85, 17.5)]
+SHOTS = [("eat", 0.0, 2.5), ("spit", 2.5, 3.95), ("knees", 3.95, 8.6), ("drink", 8.6, 11.85), ("bugatti", 11.85, 18.2)]
 a = S.args
 OUTDIR, F0, F1 = a[1], int(a[4]), int(a[5])
 STEP = int(a[6]) if len(a) > 6 else 1
@@ -240,15 +240,15 @@ def walk(H, t, speed=7.0, amp=0.35):
         put(h, rot=(s * max(0, math.sin(ph)) * 0.22 * amp / 0.35, 0, math.cos(ph) * amp * s * 0.8))
 
 
-def smoke_mat():
+def smoke_mat(name="smoke", col=(0.86, 0.86, 0.89), glow=(0.9, 0.92, 1, 1), k=0.2):
     """soft, see-through edges + noise, so the balls melt into one cloud"""
-    m = mat("smoke", (0.86, 0.86, 0.89), 1.0)
+    m = mat(name, col, 1.0)
     nt = m.node_tree
     N, L = nt.nodes, nt.links
     out = next(n for n in N if n.type == "OUTPUT_MATERIAL")
     lw, no, ma, ramp, tr, mx = (N.new("ShaderNode" + k) for k in ("LayerWeight", "TexNoise", "Math", "MapRange", "BsdfTransparent", "MixShader"))
     lw.inputs[0].default_value = 0.5
-    S.bsdf(m).inputs["Emission Color"].default_value, S.bsdf(m).inputs["Emission Strength"].default_value = (0.9, 0.92, 1, 1), 0.2  # light goes through smoke
+    S.bsdf(m).inputs["Emission Color"].default_value, S.bsdf(m).inputs["Emission Strength"].default_value = glow, k  # light goes through smoke
     tc = N.new("ShaderNodeNewGeometry")
     L.new(tc.outputs["Position"], no.inputs["Vector"])
     no.inputs["Scale"].default_value, no.inputs["Detail"].default_value = 2.6, 4
@@ -535,6 +535,11 @@ def shot_bugatti():
     boom, exh, exh2 = puffs(70, sm, 1), puffs(54, sm, 2), puffs(44, sm, 3)
     fl_o, fl_i = mat("flameo", (1.0, 0.2, 0.008), 0.5, emit=3.2), mat("flamei", (1.0, 0.75, 0.25), 0.5, emit=9)
     flames = [(track(sphere("fo", (0, 0, -9), 1, fl_o, None, 20, 14)), track(sphere("fi", (0, 0, -9), 1, fl_i, None, 20, 14)), s) for s in (1, -1)]
+    fire = puffs(40, smoke_mat("fire", (0.9, 0.2, 0.01), (1.0, 0.24, 0.012, 1), 4.0), 4)
+    soot = puffs(14, smoke_mat("soot", (0.05, 0.05, 0.055), (0.2, 0.2, 0.22, 1), 0.05), 5)
+    wick = [track(sphere("wick", (0, 0, -9), 1, fl_o, None, 20, 14)), track(sphere("wicki", (0, 0, -9), 1, fl_i, None, 20, 14))]
+    for w in wick:
+        w.parent = bird["head"]
     heading = 0.6
     R = Matrix.Rotation(heading, 3, "Z")
     base = Vector((-0.2, 0.1, 0))
@@ -595,14 +600,34 @@ def shot_bugatti():
         # the bird, watching from behind; it takes all the dust
         BP = Vector((-3.7, -1.55, 0))
         hit = 1 if t > GO + 0.28 else 0
+        heat = ease(t, LIM + 0.25, LIM + 0.5) * (1 - hit)  # the exhaust roasts it
+        src = base + R @ Vector((x - 2.0, -0.2, 0.75)) if t < GO else base + R @ Vector((-2.3, -0.2, 0.75))
+        for i, (o, _) in enumerate(fire):  # flame thrower: tail → bird, one blast per bang, a huge one at the start
+            rr = random.Random(i * 5 + 1)
+            big = t > GO - 0.05
+            life = 0.42 if big else 0.3
+            born = GO - 0.05 + 0.012 * i if big else math.floor((t - i / 40 * life) / life) * life + i / 40 * life
+            k = (t - born) / life
+            if not 0 < k < 1 or born < LIM + 0.2 or (not big and born > GO):
+                put(o, (0, 0, -9), None, 0)
+                continue
+            goal = BP + Vector((0.9 + rr.uniform(-0.3, 0.3), rr.uniform(-1.0, 1.0), rr.uniform(0.9, 4.2 if big else 2.9)))
+            put(o, src.lerp(goal, 1 - (1 - k) ** 1.7), None, (0.2 + (1.0 if big else 0.55) * k) * (1 - k ** 3))
+        for i, (o, _) in enumerate(soot):  # it smokes afterwards
+            k = (t * 0.9 + i / len(soot)) % 1
+            rr = random.Random(i)
+            put(o, BP + Vector((rr.uniform(-0.4, 0.5), rr.uniform(-0.8, 0.8), 3.7 + 1.9 * k)) if hit and t > GO + 0.6 else (0, 0, -9), None, 0.34 * math.sin(math.pi * k) ** 0.7)
+        fk = back(t, GO + 0.75, GO + 0.95) * (1 + 0.16 * math.sin(t * 41) + 0.1 * math.sin(t * 67)) if t > GO + 0.75 else 0
+        for o, q in zip(wick, (1.0, 0.55)):  # a candle on its head
+            put(o, (-0.16 + 0.03 * math.sin(t * 23), 0.02 * math.sin(t * 31), 1.12 + 0.24 * q * fk) if fk else (0, 0, -40), (0.12 * math.sin(t * 19), 0, 0), (0.15 * q * fk, 0.15 * q * fk, 0.33 * q * fk))
         put(bird["root"], BP, (0, 0, 0.12), 1.12)
         wow = ease(t, POOF, POOF + 0.2)
-        cough = bump(t, 4.95, 5.15) + bump(t, 5.22, 5.4)
-        bl = bump(t, 4.6, 4.72) + bump(t, 4.78, 4.9)
-        bird_pose(bird, pitch=-0.12 * wow * (1 - hit) + 0.16 * cough, neck=0.1 * cough, head=0.18, yaw=0.12, jaw=0.75 * wow * (1 - hit) + 0.1 * hit + 0.6 * cough,
-                  lid=bl if hit else 0.0, look=(0.1 * (1 - hit), -0.12 * (1 - hit)), wing=0.35 * wow * (1 - hit) + 0.05, eye=1 + 0.22 * wow)
+        cough = bump(t, 5.35, 5.55) + bump(t, 5.62, 5.8)
+        bl = bump(t, 4.85, 4.97) + bump(t, 5.05, 5.17)
+        bird_pose(bird, pitch=-0.12 * wow * (1 - hit) - 0.13 * heat + 0.16 * cough, neck=0.1 * cough, head=0.18, yaw=0.12, jaw=0.75 * wow * (1 - hit) + 0.1 * hit + 0.6 * cough,
+                  lid=max(bl, 0.12) if hit else 0.75 * heat, look=(0.1 * (1 - hit), 0.35 * ease(t, 5.0, 5.2) * (1 - ease(t, 5.3, 5.4)) - 0.12 * (1 - hit)), wing=0.35 * wow * (1 - hit) + 0.05, eye=1 + 0.22 * wow)
         for v in bird["dust"]:
-            v.default_value = 0.93 * hit
+            v.default_value = 0.97 if hit else 0.6 * ease(t, LIM + 0.3, GO)
         rum = (0.02 * rev + 0.09 * bump(t, GO, GO + 0.4) + 0.05 * bump(t, POOF, POOF + 0.25))
         jx, jz = math.sin(t * 83) * rum, math.cos(t * 71) * rum
         z = ease(t, GO + 0.5, GO + 1.0)  # end: settle on the dusty bird
