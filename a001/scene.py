@@ -238,7 +238,7 @@ def eye(parent, side, look=(0.0, 0.0), lid=0.28):
         t = (math.pi / 2) * i / k
         for j in range(n):
             a = 2 * math.pi * j / n
-            v.append((0.266 * math.sin(t) * math.cos(a), 0.266 * math.sin(t) * math.sin(a), 0.266 * math.cos(t)))
+            v.append((0.284 * math.sin(t) * math.cos(a), 0.284 * math.sin(t) * math.sin(a), 0.284 * math.cos(t)))
     for i in range(k):
         for j in range(n):
             a, b = i * n + j, i * n + (j + 1) % n

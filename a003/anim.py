@@ -185,11 +185,13 @@ def man(skin, shirt, trousers, hair="short", face="", belly=0.0, short_sleeves=T
     if hair in ("short", "grey"):
         h = sphere("hair", (-0.07, 0, 0.55), (0.455, 0.455, 0.455), HAIR if hair == "short" else GREY, head)
         H["hair"] = track(h)
+        if "chechia" in face:  # stays under the hat
+            put(h, (-0.07, 0, 0.47), None, (0.45, 0.45, 0.42))
     if hair == "bald":
         for s in (1, -1):
             sphere("side", (-0.12, s * 0.38, 0.36), (0.22, 0.1, 0.16), GREY, head)
     if "chechia" in face:
-        H["hat"] = track(empty("hat", (-0.06, 0, 0.8), head))
+        H["hat"] = track(empty("hat", (-0.07, 0, 0.93), head))
         lathe("ch", [(0.4, -0.08), (0.405, 0.05), (0.38, 0.22), (0.34, 0.27), (0, 0.29)], CHECHIA, H["hat"], 48)
         tube("tas", [(0, 0, 0.29), (-0.16, 0.1, 0.33), (-0.4, 0.2, 0.18), (-0.42, 0.2, -0.05)], 0.02, HAIR, H["hat"])
         sphere("tasb", (-0.42, 0.2, -0.12), (0.045, 0.045, 0.1), HAIR, H["hat"])
@@ -259,7 +261,7 @@ def zq(v):
 
 
 def P(H, loc=(0, 0, 0), yaw=0.0, hip=(0, 0, 1.24), lean=(0, 0, 0), hands=None, feet=None, head=(0, 0, 0), brow=0.0, browup=0.0, lid=0.12, look=(0, 0),
-      mouth=(1, 0.25), eye=1.0, scale=1.0, toes=(0, 0), wrist=None):
+      mouth=(1, 0.25), eye=1.0, scale=1.0, toes=(0, 0), wrist=None, arm=1.0):
     """pose. hands / feet = (left, right) targets in the person's own space (x ahead, y left, z up)"""
     put(H["root"], loc, (0, 0, yaw), scale)
     hv, hr = Vector(hip), Euler(lean)
@@ -272,9 +274,9 @@ def P(H, loc=(0, 0, 0), yaw=0.0, hip=(0, 0, 1.24), lean=(0, 0, 0), hands=None, f
             tg = (0.12, s * 0.62, 0.98 + hv.z - 1.24)
         q = Ri @ (Vector(tg) - hv)
         p = Vector((0, s * 0.42, 0.8))
-        j, q = two_bone(p, q, UP, LO, (-0.7, s * 0.8, -0.5))
-        put(u, p, zq(j - p))
-        put(l, j, zq(q - j))
+        j, q = two_bone(p, q, UP * arm, LO * arm, (-0.7, s * 0.8, -0.5))
+        put(u, p, zq(j - p), (1, 1, arm))
+        put(l, j, zq(q - j), (1, 1, arm))
         put(hd, q, (zq(q - j) if wrist is None else wrist))
     feet = feet or ((0.02, 0.22, 0.1), (0.02, -0.22, 0.1))
     for (th, sh, ft, s), tg, to in zip(H["legs"], feet, toes):
@@ -290,7 +292,7 @@ def P(H, loc=(0, 0, 0), yaw=0.0, hip=(0, 0, 1.24), lean=(0, 0, 0), hands=None, f
     for i, (e, g, l) in enumerate(H["eyes"]):
         sd = 1 if i == 0 else -1
         put(e, scale=eye)
-        put(g, rot=(0, -look[1], look[0] - sd * 0.2))
+        put(g, rot=(0, -(look[1] - 0.95 * max(0, min(lid, 0.6) - 0.18)), look[0] - sd * 0.2))  # half-closed eyes look down a bit, so the pupil stays visible
         put(l, rot=(0, -0.75 + lid * 2.1, 0))
 
 
@@ -516,9 +518,9 @@ def shot_slipper():
         sh = 0.13 * math.sin(t * 9) * (1 - h)
         shrug = 0.5 + 0.5 * math.sin(t * 5)
         P(A, (2.0, 0, 0), 0.12, lean=(-0.55 * rec, -0.25 * rec, 0), hands=((0.62, 0.62, 1.95 + 0.12 * shrug), (0.62, -0.62, 1.95 + 0.12 * shrug)) if h == 0 else ((0.2, 0.9, 1.5 + rec * 0.8), (0.2, -0.9, 1.5 + rec * 0.8)),
-          head=(0.5 * rec + 0.4 * sh, -0.12 * no - 0.2 * rec, sh * 1.6 + 0.9 * rec), browup=0.8 * no * (1 - h), brow=-0.5 if h == 0 else 0.6, lid=0.45 if h == 0 else (0.95 if t < HIT + 0.3 else 0.05), eye=1 if t < HIT + 0.3 else 1.22,
+          head=(0.5 * rec + 0.4 * sh, -0.12 * no - 0.2 * rec, sh * 1.6 + 0.9 * rec), browup=0.8 * no * (1 - h), brow=-0.5 if h == 0 else 0.6, lid=0.36 if h == 0 else (0.95 if t < HIT + 0.3 else 0.05), eye=1 if t < HIT + 0.3 else 1.22,
           mouth=talk(t, 0.8) if t < 1.2 else ((1.25, 0.25) if h == 0 else (0.7, 1.3)), look=(0, 0.1) if t < HIT + 0.3 else (0.5, 0.0))
-        put(A["hat"], (-0.06 - 0.5 * rec, 0.75 * rec, 0.8 + 0.7 * bump(t, HIT, HIT + 0.55)), (-1.2 * rec, 0, 0))
+        put(A["hat"], (-0.07 - 0.5 * rec, 0.75 * rec, 0.93 + 0.7 * bump(t, HIT, HIT + 0.55)), (-1.2 * rec, 0, 0))
         face = Vector((2.62, 0.12, 2.75))
         k = (t - (HIT - 0.3)) / 0.3
         if k < 0:
@@ -765,9 +767,9 @@ def shot_dinner():
         P(M, mp, 0.0, hands=(tuple(hnd), (0.6, -0.35, 1.6)), head=(0, 0.08, 0.35 * tell * (1 - turn) + 1.15 * turn), brow=0.2 + 0.9 * turn, lid=0.25 + 0.2 * turn, mouth=(0.7 , 0.15 + 0.6 * bump(t, 2.8, 3.2)), look=(0.25 * turn, 0), **SIT)
         put(sl, mp + hnd + Vector((0.1, 0.05, 0.22)) if rise > 0.02 else mp + Vector((0.4, 0.45, 1.2)), (0, -1.35, 0.4), 1.25)
         P(D, (-0.1, 1.5, 0), 0.0, hands=((0.55, 0.35, 1.6), (0.6, -0.3, 1.6)), head=(0, 0.05, -0.35 * tell * (1 - turn) + 0.9 * turn), brow=0.7 * turn, lid=0.3, mouth=(0.8, 0.15 + 0.4 * (t < 2) * abs(math.sin(t * 8))), look=(0.3 * turn, 0), **SIT)
-        y = lerp(6.8, 3.35, enter)
+        y = lerp(6.6, 2.75, enter)
         sweat = see * 0.02 * math.sin(t * 60)
-        P(B, (1.0, y, 0), -1.75, hands=((0.35, 0.5, 1.3), (0.35, -0.5, 1.3)) if see < 0.4 else ((0.42, 0.28, 2.25), (0.42, -0.28, 2.25)), lean=(0, -0.12 * see, 0), head=(sweat, 0, 0.25), lid=0.25 * (1 - see), eye=1 + 0.28 * see, browup=see, mouth=(1.1, 0.3) if see < 0.4 else (0.8, 1.2), look=(0.1, 0),
+        P(B, (2.3, y, 0), -2.2, hands=((0.35, 0.5, 1.3), (0.35, -0.5, 1.3)) if see < 0.4 else ((0.42, 0.28, 2.25), (0.42, -0.28, 2.25)), lean=(0, -0.12 * see, 0), head=(sweat, 0, 0.25), lid=0.25 * (1 - see), eye=1 + 0.28 * see, browup=see, mouth=(1.1, 0.3) if see < 0.4 else (0.8, 1.2), look=(0.1, 0),
           **(step(t * 13, 0.35) if 0.9 < t < 1.9 else {}))
         z = ease(t, 2.9, 3.9)
         cam(vlerp((12.4, 0.4, 3.2), (9.7, -0.6, 2.8), z), vlerp((0, 0.35, 1.75), (0, -0.6, 1.95), z), 42, 0.35, vlerp((0.4, 0, 2.2), (0.3, -1.5, 2.4), z))
@@ -853,10 +855,10 @@ def shot_door():
         x = -0.6 + 2.55 * t
         ph = t * 11
         bob = 0.05 * abs(math.sin(ph))
-        P(A, (2.6, x, 0), 1.57, hip=(0, 0, 1.12 + bob), lean=(0, 0.42, 0), hands=((-0.15, 0.62, 2.35), (-0.15, -0.62, 2.35)), head=(0, -0.38, -0.75 * bump(t, 0.7, 1.9)), lid=0.25, mouth=(1.3, 0.35), browup=0.5, brow=-0.3, look=(-0.3 * bump(t, 0.7, 1.9), 0), **step(ph, 0.4, 0.2))
-        put(h["door"], (2.6, x - 0.55, 0.55 + bob), (0, 0, 0))
-        put(h["leaf"], (0, 0, 0), Euler((0.42, 0, 0)).to_matrix().to_quaternion() @ Euler((0, 0, math.pi / 2)).to_quaternion())
-        h["leaf"].location = Vector((0.82, -0.12, 0.35))
+        tilt = 0.05 * math.sin(ph)
+        P(A, (2.6, x, 0), 1.57, hip=(0, 0, 1.17 + bob), lean=(0, 0.06, 0), arm=1.45, hands=((0.72, 0.16, 3.3 + bob), (-0.66, -0.16, 3.3 + bob)), head=(0, 0.04, -0.7 - 0.25 * bump(t, 0.7, 1.9)), lid=0.2, mouth=(1.3, 0.35), browup=0.2, brow=-0.3, look=(-0.2, 0), **step(ph, 0.4, 0.2))
+        put(h["door"], (2.6, x, 3.5 + bob), (tilt, 0, 0))
+        put(h["leaf"], (0, 1.72, 0), (math.pi / 2, 0, 0))
         # owner: steps out, reaches for the handle, looks at the hole
         out = ease(t, 0.35, 0.75)
         grab = bump(t, 0.95, 1.25) + bump(t, 1.25, 1.55)
@@ -895,7 +897,7 @@ def shot_sofa():
         y = -1.6 + 1.75 * t
         ph = t * 7.5
         up = 0.09 * abs(math.sin(ph))
-        P(A, (2.9, y, 0), 1.57, hip=(0, 0, 1.14 + up), lean=(0, 0.08, 0), hands=((0.12, 0.55, 2.92), (0.12, -0.55, 2.92)), head=(0, 0.05, -0.95 - 0.25 * math.sin(t * 2.4)), lid=0.15, eye=1.06, mouth=(0.55, 0.12), browup=0.5, look=(-0.35 * math.cos(t * 5), 0), **step(ph, 0.4, 0.42))
+        P(A, (2.9, y, 0), 1.57, hip=(0, 0, 1.14 + up), lean=(0, 0.08, 0), arm=1.4, hands=((0.62, 0.3, 3.2 + up), (-0.6, -0.3, 3.2 + up)), head=(0, 0.05, -0.95 - 0.25 * math.sin(t * 2.4)), lid=0.15, eye=1.06, mouth=(0.55, 0.12), browup=0.5, look=(-0.35 * math.cos(t * 5), 0), **step(ph, 0.4, 0.42))
         tilt = 0.05 * math.sin(ph)
         put(so, (2.9, y + 0.05, 3.42 + up), (tilt, 0, 0))
         put(holder, (2.98, y - 1.15, 3.95 + up), (math.pi / 2 * -1 + tilt, 0, 0))
@@ -982,7 +984,7 @@ def shot_twist():
         fall = ease(t, HIT, HIT + 0.35)
         put(h["door"], rot=(0, 0, -1.8 * op))
         P(A, (-0.75 + 0.95 * out - 0.75 * fall, 0, 0), 0.1, hip=(0, 0, 1.24 - 0.12 * fall), lean=(0, -1.15 * fall, 0), hands=((0.3, 0.65, 1.3) if see < 0.4 else (0.35, 0.6, 2.35), (0.6, -0.25, 1.9 + 0.08 * bump(t, 0.6, 1.1))) if not hit else ((0.5, 0.8, 2.6), (0.5, -0.8, 2.6)),
-          head=(0, -0.12 * bump(t, 0.6, 1.1), 0.75 * see), lid=0.45 if see < 0.4 else 0.0, eye=1 + 0.3 * see, brow=-0.3, browup=0.4 + 0.6 * see, mouth=(1.35, 0.35) if see < 0.4 else (0.8, 1.25), look=(0.35 * see, 0), feet=((0.02 + 0.8 * fall, 0.22, 0.1 + 0.75 * fall), (0.02 + 0.6 * fall, -0.22, 0.1 + 0.5 * fall)))
+          head=(0, -0.12 * bump(t, 0.6, 1.1), 0.75 * see), lid=0.36 if see < 0.4 else 0.0, eye=1 + 0.3 * see, brow=-0.3, browup=0.4 + 0.6 * see, mouth=(1.35, 0.35) if see < 0.4 else (0.8, 1.25), look=(0.35 * see, 0), feet=((0.02 + 0.8 * fall, 0.22, 0.1 + 0.75 * fall), (0.02 + 0.6 * fall, -0.22, 0.1 + 0.5 * fall)))
         q = max(0, t - 1.25)
         cp = Vector((-0.75 + 0.95 * out + 0.68, -0.22, 1.98)) + Vector((0.6 * q, -0.15 * q, -4.6 * q * q))
         put(cup, cp if cp.z > 0.05 else (cp.x, cp.y, 0.06), (0, min(1.6, 5 * q), 0))
@@ -1004,7 +1006,7 @@ def shot_twist():
         else:
             q = t - HIT
             put(sl, face + Vector((-0.75 * fall - 0.3 * fall, 0, -0.9 * fall)), (0.2, 1.5 - 1.1 * fall, 0.3), 1.25)
-        put(A["hat"], (-0.06, 0, 0.8 + 1.3 * bump(t, HIT, HIT + 0.6)), (0, -2.5 * fall, 0))
+        put(A["hat"], (-0.07, 0, 0.93 + 1.3 * bump(t, HIT, HIT + 0.6)), (0, -2.5 * fall, 0))
         z = back(t, 1.12, 1.42, 0.8)
         kk = 0.1 * bump(t, HIT, HIT + 0.15)
         cam(vlerp((8.2, 0.0, 2.6), (14.2, 1.35, 2.55), z) + Vector((0, 0, kk)), vlerp((0, 0.0, 2.35), (0.8, 1.35, 2.05), z) + Vector((0, 0, kk)), lerp(48, 41, z), 0.35, vlerp((0.5, 0, 2.6), (1.7, 1.3, 1.9), z))
