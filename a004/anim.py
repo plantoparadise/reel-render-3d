@@ -4,7 +4,7 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from world import *
 from sets import *
-from face import remake, say
+from face import remake, say, fine_eyes
 FPS = 24
 SHOTS = [("beg", 0, 2.0), ("fall", 2.0, 3.75), ("last", 3.75, 5.5), ("family", 5.5, 8.75), ("slip", 8.75, 10.5), ("drop", 10.5, 12.25), ("bored", 12.25, 17.0), ("factory", 17.0, 20.25), ("again", 20.25, 22.25)]
 a = S.args
@@ -29,9 +29,10 @@ def lips(H, t, base, low=0.35):
     say(H, **d)
 
 
-def guy():
+def guy(**eyes):
     H, G = office_guy(), [grip(1), grip(-1)]
     remake(H, "B")
+    fine_eyes(H, **eyes)
     return H, G
 
 
@@ -385,7 +386,7 @@ def shot_bored():
     work = [(lamp((3.5, 1.5, 3), (0, 0, -1.6), 1, 2.4, (0.93, 1, 0.95), False).data, 420), (lamp((1.5, -4, 0), (0, 0, -1.6), 1, 2, (0.8, 0.9, 1), False).data, 160)]
     for d, _ in work:
         DATA.append((d, "energy"))
-    H, _ = guy()
+    H, _ = guy(glint=(-.05, .012))
     for g, _ in _:
         put(g, HIDE)
     m, w = held_mug(), walkie()

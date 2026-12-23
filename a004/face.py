@@ -221,3 +221,71 @@ def remake(H, style="B"):
         tube("bridge", [(.475, -.02, ez + .05), (.485, 0, ez + .06), (.475, .02, ez + .05)], .013, WIRE, head)
     H["sweat"] = [track(sphere("sw", p, (.026, .024, .04), mat("swt", (.6, .85, 1), .03, coat=1), head, 20, 14)) for p in ((.33, .24, .76), (.29, -.31, .66))]
     return H
+
+
+# ------------------------------------------------------------ close-up eyes: one ball, iris + pupil painted by the shader, clean light spots
+def iris_mat():
+    m = mat("eyeball", (.93, .93, .9), .16, coat=.5)
+    nt, b = m.node_tree, S.bsdf(m)
+    b.inputs["Coat Roughness"].default_value = .12
+    N = lambda k, **kw: _set(nt.nodes.new(k), kw)
+    L = nt.links.new
+    xyz = N("ShaderNodeSeparateXYZ"); L(N("ShaderNodeTexCoord").outputs["Object"], xyz.inputs[0])
+
+    def M(op, a, c=None):
+        n = N("ShaderNodeMath", operation=op)
+        for i, q in enumerate((a, c)):
+            if q is not None:
+                (L(q, n.inputs[i]) if hasattr(q, "links") else setattr(n.inputs[i], "default_value", q))
+        return n.outputs[0]
+    x, y, z = xyz.outputs
+    r = M("SQRT", M("ADD", M("MULTIPLY", y, y), M("MULTIPLY", z, z)))
+    ang = M("ARCTAN2", z, y)
+    v = N("ShaderNodeCombineXYZ"); L(M("COSINE", ang), v.inputs[0]); L(M("SINE", ang), v.inputs[1]); L(M("MULTIPLY", r, .5), v.inputs[2])
+    no = N("ShaderNodeTexNoise"); no.inputs["Scale"].default_value = 9; no.inputs["Detail"].default_value = 3; L(v.outputs[0], no.inputs["Vector"])
+
+    def ramp(fac, stops):
+        n = N("ShaderNodeValToRGB"); e = n.color_ramp.elements
+        while len(e) < len(stops):
+            e.new(.5)
+        for q, (p, c) in zip(e, stops):
+            q.position, q.color = p, (*c, 1)
+        L(fac, n.inputs[0]); return n.outputs[0]
+    dark, mid, lit = (.002, .02, .035), (.012, .2, .3), (.06, .55, .62)
+    base = ramp(r, [(0, (.002,) * 3), (.268, (.002,) * 3), (.292, dark), (.33, lit), (.45, mid), (.52, dark), (.55, dark), (.585, (.9, .9, .88)), (1, (.82, .8, .78))])
+    fib = ramp(no.outputs[0], [(.32, (.45,) * 3), (.68, (1.55,) * 3)])
+    low = M("SUBTRACT", 1.05, M("MULTIPLY", z, 1.5))                      # the iris is lighter at the bottom: light goes through it
+    f2 = N("ShaderNodeVectorMath", operation="SCALE"); L(fib, f2.inputs[0]); L(low, f2.inputs["Scale"])
+    inside = M("LESS_THAN", r, .555)
+    mx = N("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); L(inside, mx.inputs[0]); L(base, mx.inputs[6]); L(f2.outputs[0], mx.inputs[7])
+    L(mx.outputs[2], b.inputs["Base Color"])
+    return m
+
+
+def _set(n, kw):
+    for k, v in kw.items():
+        setattr(n, k, v)
+    return n
+
+
+def fine_eyes(H, glint=(-.046, .058), size=1.0):
+    """replaces the flat iris/pupil of remake(); glint = (y, z) of the light spot on the eye"""
+    m, lash = iris_mat(), mat("lash", (.12, .04, .02), .5)
+    for e, g, l in H["eyes"]:
+        for o in list(e.children) + list(g.children):
+            if o.name.split(".")[0] in ("white", "iris", "pupil", "glint"):
+                bpy.data.objects.remove(o, do_unlink=True)
+        ball = sphere("ball", (0, 0, 0), .25, m, g, 128, 96)
+        for v in ball.data.vertices:                                       # cornea: a soft bulge over the iris
+            q = math.hypot(v.co.y, v.co.z)
+            if v.co.x > 0 and q < .62:
+                v.co *= 1 + .05 * (1 - (q / .62) ** 2) ** 2
+        for (y, z), r in ((glint, .024 * size), ((-glint[0] * .95, glint[1] - .095), .010 * size)):
+            x = math.sqrt(.25 ** 2 - y * y - z * z) * 1.035
+            o = sphere("spot", (x, y, z), (.004, r, r), GL, g, 32, 20)
+            o.rotation_euler = (0, -math.asin(z / .25), math.asin(y / .25))
+        pts = [(.288 * math.cos(a), .288 * math.sin(a), -.002) for a in [math.radians(-66 + 132 * i / 24) for i in range(25)]]
+        tube("lash", pts, .0062, lash, l, [.15 + .95 * math.sin(math.pi * i / 24) ** .5 for i in range(25)])
+
+
+GL = mat("spotm", (1, 1, 1), .2, emit=2.2)
