@@ -13,7 +13,7 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 import scene as S
 
 FPS = 30
-SHOTS = [("push2", 0, 1.1), ("grow2a", 1.1, 2.3), ("grow2b", 2.3, 3.4), ("eif2", 3.4, 4.7), ("slam", 4.7, 5.4), ("one2", 17.0, 19.1), ("choose2", 19.1, 22.4)]   # v2, owner 2026-12-23: straight on the push, no man, faster
+SHOTS = [("rise", 0, 142 / 30), ("sees", 142 / 30, 5.7), ("time", 5.7, 206 / 30), ("fall", 206 / 30, 8.2), ("one3", 22.7, 761 / 30)]   # v3: one unbroken move from the fingernail to the tower, then the man; the last shot (choose2, 99 frames) is reused from the v2 render
 a = S.args
 OUTDIR, F0, F1 = a[1], int(a[4]), int(a[5])
 STEP = int(a[6]) if len(a) > 6 else 1
@@ -533,10 +533,10 @@ def shot_fall():
     H = figure()
 
     def pose(t):
-        th = 0.45 + 0.83 * (max(0, t) / 1.05) ** 1.9  # stops just above his head: the cut to black
+        th = 0.45 + 0.83 * (max(0, t) / 1.32) ** 1.9  # stops just above his head: the cut to black
         g(th)
         P(H, (0, 0, 0), math.pi, head=(0, -0.55, 0), hands=((0.12, 0.29, 0.98), (0.12, -0.29, 0.98)))
-        k = t / 1.05
+        k = t / 1.32
         cam((3.0 - 0.6 * k, -9.2 + 1.8 * k, 1.1), (-2.2 + 0.7 * k, 0, 3.1 - 0.9 * k), 27, 0.0012, (0, 0, 1.2), 0.05 * k)
     return pose
 
@@ -813,6 +813,61 @@ def shot_choose2():
         k = ease(t, 0, 3.2)
         j = 0.06 * bump(t, 1.88, 2.15)
         cam((-5.4 - 1.2 * k, -2.7, 1.35 + 0.5 * k + j), (3.4, -0.5, 2.7 + j), 28, 0.0012, (0, -1.2, 1.2))
+    return pose
+
+
+# ---------------------------------------------------------------- v3: from a fingernail to the Eiffel tower in one move
+def shot_rise():
+    world((0.02, 0.09, 0.21), 0.16)
+    f_ = grid_mat("floor", (0.03, 0.17, 0.42), (0.75, 0.9, 1.0), ((0.01, 0.3), (0.1, 0.5), (1.0, 0.75), (10.0, 0.9), (100.0, 1.0)), 0.22)
+    obj("floorp", [(-15000, -15000, 0), (15000, -15000, 0), (15000, 15000, 0), (-15000, 15000, 0)], [(0, 1, 2, 3)], f_, None, False).location = (55.545, 55.545, 0)
+    key, fill = area((0, 0, 1), (0, 0, 0), 1, 0.18, (0.95, 0.98, 1), False), area((0, 0, 1), (0, 0, 0), 1, 0.2, (0.4, 0.7, 1), False)
+    track(key, fill)
+    DATA.extend([(key.data, "energy"), (fill.data, "energy")])
+    c, fg, hit, b = Chain(1, 29), finger(), 0.35, 0.2
+    e = eiffel()
+    e.scale, e.location, e.rotation_euler = (100,) * 3, (c.x[28] + 270, -70, 0), (0, 0, 0.35)
+
+    def front(t):
+        q = max(0, t - hit) / 3.7
+        return 28 * (q ** 1.12 if q < 1 else 1 + 1.12 * (q - 1))
+
+    def pose(t):
+        x = lerp(-0.0125, -DD * 0.005 - 0.0002, ease(t, 0.0, hit - 0.02) ** 1.5) + 0.0024 * ease(t, hit - 0.08, hit + 0.08) - 0.03 * ease(t, hit + 0.2, hit + 0.5)
+        put(fg, (x, 0, 0.0036 + 0.003 * (1 - ease(t, 0, 0.2))) if t < 1.6 else HIDE)
+        i = front(t)
+        c.pose(i * b if t > hit else -1, 0.0, b, 11, 1.2)
+        x, h = c.at(i + 0.75 * ease(t, hit, 1.2))
+        end, go = ease(t, 3.0, 4.35), ease(t, 0.1, 1.3)
+        s = max(1, h / 0.25)
+        for l, r_, e_ in ((key, (0.25, -0.35, 0.6), 4.6), (fill, (-0.3, 0.5, 0.3), 2.4)):
+            put(l, Vector((x, 0, 0)) + Vector(r_) * s, None, s)
+            l.rotation_euler = (-Vector(r_)).to_track_quat("-Z", "Y").to_euler()
+            l.data.energy = e_ * s * s * 1.35 * (1 + 0.9 * end)
+        d = h * lerp(lerp(6.6, 4.3, go), 1.62, end)
+        a_ = lerp(lerp(-1.3, -0.86, ease(t, 0.2, 3.0)), -1.2, end)
+        j = 0.1 * h * bump(t, hit, hit + 0.12) + 0.006 * h * math.sin(43 * t) * go
+        cam((x + d * math.cos(a_), d * math.sin(a_), h * lerp(lerp(2.5, 1.25, go), 0.05, end) + j), (x + h * lerp(0.6, 0.38, end), -0.1 * h * end, h * lerp(0.72, 0.52, end) + j), lerp(38, 26, ease(t, 0.8, 4.0)), lerp(0.008, 0.0015, ease(t, 0.5, 3.5)), (x + h * 0.3, 0, h * 0.5), 0.05 * bump(t, 1.0, 4.2))
+    return pose
+
+
+def shot_one3():
+    """like one2, slower"""
+    room(size=9, levels=((0.01, 0.3), (0.1, 0.6), (1.0, 1.0)), shift=0.545)
+    area((0.3, 0.3, 0.6), (0.01, 0, 0), 1.5, 0.18, (1, 0.88, 0.7), False)
+    area((3, 4, 6), (1, 0, 0), 1700, 2.5, (1, 0.8, 0.55), False)
+    area((5, -4, 3), (1, 0, 0), 320, 2, (0.5, 0.75, 1), False)
+    c, fg, hit, beat = Chain(1, 17), finger(), 0.3, 0.19
+
+    def pose(t):
+        x = lerp(-0.03, -DD * 0.005 - 0.0002, ease(t, -0.2, hit - 0.02)) + 0.0024 * ease(t, hit - 0.08, hit + 0.08) - 0.03 * ease(t, hit + 0.16, hit + 0.42)
+        put(fg, (x, 0, 0.0036 + 0.01 * (1 - ease(t, -0.2, 0.25))))
+        c.pose(t, hit - 0.05, beat)
+        x, h = c.at(max(0, (t - hit - 0.05) / beat) * 0.98)
+        h = max(h, 0.0062)
+        a_ = lerp(-1.95, -2.35, t / 2.6)
+        d = h * 5.6
+        cam((x + d * math.cos(a_), d * math.sin(a_), h * 1.9), (x + h * 0.7, 0, h * 0.7), 36, 0.006)
     return pose
 
 
