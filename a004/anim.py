@@ -268,6 +268,7 @@ def shot_family():
 
 POP = (0.35, 0.68, 1.0)
 GONE = 1.6
+NAIL = (0.6, 0.68, 0.7)  # small flat nails (owner 2026-12-23: "his nails are so big")
 
 
 def openable(fs):
@@ -297,6 +298,9 @@ def openable(fs):
         for f in o.data.polygons:
             f.use_smooth = True
         track(tip, nail)
+        nail.scale = [v * m for v, m in zip(nail.scale, NAIL)]
+        nail.data.materials.clear()
+        nail.data.materials.append(mat("nailS", (0.95, 0.62, 0.52), 0.45))
         DATA.append((k, "value"))
         out.append((k, tip, nail, Vector(P1[-1]), Vector(P2[-1])))
 
@@ -306,7 +310,8 @@ def openable(fs):
         k.value = q
         t_ = a_.lerp(b_, q)
         put(tip, t_)
-        put(nail, t_ + Vector((0.028, 0, 0.02)).lerp(Vector((0.012, 0, 0.026)), cl(q)))
+        w = math.radians(lerp(14, 78, cl(q)))  # the nail lies on the back of the finger and turns with it
+        put(nail, t_ + 0.0305 * Vector((math.cos(w), 0, math.sin(w))), (0, -w, 0))
     return put_
 
 
