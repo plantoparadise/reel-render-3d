@@ -196,9 +196,9 @@ def shot_family():
         hold(H, G, 0.2 * math.sin(2.3 * t), 0.5 * math.sin(5 * t) * (1 - 0.7 * aw), L=L + Vector((0, 0, sh)), head=(0.12 * aw, -0.16, 0.1 * math.sin(10 * t) * (1 - aw) + 0.24 * bump(t, 1.4, 2.35)), look=(0.45 * bump(t, 1.15, 2.4) - 0.3 * bump(t, 2.45, 3.3), 0),
              brow=-0.95, browup=lerp(0.8, 0.45, aw), lid=0.0 + 0.1 * aw, eye=lerp(1.12, 1.0, aw))
         lips(H, T0 + t, "scared" if t < 1.3 else "rest" if False else ("scared" if t < 1.35 else "ee"), lerp(0.8, 0.3, aw))
-        put(ph, L + Vector((0.13, -0.02, 0.45)), (0.1 * math.sin(3 * t) - 0.06, 0.05, 0.08), 1.0 if t > 1.2 else 0)
+        put(ph, L + Vector((0.13, -0.02, 0.52)), (0.1 * math.sin(3 * t) - 0.06, 0.05, 0.08), 1.0 if t > 1.2 else 0)
         z = back(t, 0, 0.35, 0.8)
-        cam((lerp(4.1, 3.6, z), 0.3, -0.35), (0, lerp(-0.2, 0.17, aw), lerp(-0.85, -1.0, aw)), lerp(54, 41, aw), 0.8, (0.4, 0.0, -0.85))
+        cam((lerp(4.1, 3.6, z), 0.3, -0.35), (0, lerp(-0.2, 0.17, aw), lerp(-0.85, -1.0, aw)), lerp(54, 36, aw), 0.8, (0.4, 0.0, -0.85))
     return pose
 
 
