@@ -844,10 +844,10 @@ def shot_rise():
             put(l, Vector((x, 0, 0)) + Vector(r_) * s, None, s)
             l.rotation_euler = (-Vector(r_)).to_track_quat("-Z", "Y").to_euler()
             l.data.energy = e_ * s * s * 1.35 * (1 + 0.9 * end)
-        d = h * lerp(lerp(6.6, 4.3, go), 1.62, end)
+        d = h * lerp(lerp(6.6, 4.3, go), 1.74, end)
         a_ = lerp(lerp(-1.3, -0.86, ease(t, 0.2, 3.0)), -1.2, end)
         j = 0.1 * h * bump(t, hit, hit + 0.12) + 0.006 * h * math.sin(43 * t) * go
-        cam((x + d * math.cos(a_), d * math.sin(a_), h * lerp(lerp(2.5, 1.25, go), 0.05, end) + j), (x + h * lerp(0.6, 0.38, end), -0.1 * h * end, h * lerp(0.72, 0.52, end) + j), lerp(38, 26, ease(t, 0.8, 4.0)), lerp(0.008, 0.0015, ease(t, 0.5, 3.5)), (x + h * 0.3, 0, h * 0.5), 0.05 * bump(t, 1.0, 4.2))
+        cam((x + d * math.cos(a_), d * math.sin(a_), h * lerp(lerp(2.5, 1.25, go), 0.05, end) + j), (x + h * lerp(0.6, 0.27, end), -0.1 * h * end, h * lerp(0.72, 0.52, end) + j), lerp(38, 26, ease(t, 0.8, 4.0)), lerp(0.008, 0.0015, ease(t, 0.5, 3.5)), (x + h * 0.3, 0, h * 0.5), 0.05 * bump(t, 1.0, 4.2))
     return pose
 
 
