@@ -721,8 +721,8 @@ def shot_both():
             fl_ = ease(t, 1.32 + d, 1.55 + d)
             bou = 0.1 * bump(t, 1.52 + d, 1.75 + d)
             tk = 0.17 < t < 1.05
-            lean = (0, 0.12 * sh - 0.12 * off - 0.95 * fl_ + bou, 0)
-            hp, hd = (0, 0, 1.02), (0.12 * math.sin(t * 9 + i) * (1 - off), -0.1 * sh * (1 - off) + 0.3 * fl_, 0)
+            lean = (0.1 * fl_ * (1 if i else -1), 0.12 * sh - 0.12 * off - 0.06 * fl_ + 0.4 * bou, 0)
+            hp, hd = (0, 0, 1.02), (0.12 * math.sin(t * 9 + i) * (1 - off) + (0.42 * fl_ + 1.2 * bou) * (1 if i else -1), -0.1 * sh * (1 - off) + (0.1 + 0.05 * math.sin((t - 1.6) * 5.5 + i * 1.5)) * fl_, 0)
             he = at_ear(o, ph, hp, lean, hd)
             sn = 0.5 + 0.5 * math.sin((t - 1.6) * 5.5 + i * 1.5)
             wv = Vector((0.75, -0.62, 1.6)).lerp(Vector((0.62, -0.75, 2.35 + 0.12 * math.sin(t * 18))), sh * (1 - off)).lerp(Vector((0.3, -0.62, 1.42)), fl_)
