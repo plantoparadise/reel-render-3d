@@ -99,8 +99,9 @@ def walkie():
     box("wb", (0, 0, 0), (0.1, 0.17, 0.34), mat("wbk", (0.02, 0.021, 0.025), 0.45, coat=0.3), g, 0.025)
     tube("ant", [(0, 0.055, 0.16), (0, 0.055, 0.4)], 0.02, LEATHER, g)
     for i in range(4):
-        box("gr", (0.052, 0, -0.02 - i * 0.03), (0.008, 0.1, 0.012), GREY, g, 0.002)
-    sphere("led", (0.052, -0.05, 0.12), 0.016, mat("wled", (1, 0.05, 0.02), 0.3, emit=5), g, 16, 10)
+        box("gr", (0.052, -0.045, 0.085 - i * 0.03), (0.008, 0.06, 0.012), GREY, g, 0.002)
+    fist(g, (0.105, 0.14), (-0.15, -0.085, -0.02, 0.045), 170, 28, (-0.1, 0.03, -0.08), (Vector((-0.11, 0.06, -0.3)), (0, -0.1, 1)), [(-0.1, -0.06, -0.12), (-0.03, -0.135, -0.04), (0.07, -0.1, 0.05)])
+    sphere("led", (0.052, 0.055, 0.135), 0.016, mat("wled", (1, 0.05, 0.02), 0.3, emit=5), g, 16, 10)
     return g
 
 
@@ -119,8 +120,67 @@ def fish_photo():
     c = lathe("hat", [(0.05, 0), (0, 0.13)], HT, g, 24)
     c.location, c.rotation_euler = (0.035, 0.045, 0.115), (-0.15, 0, 0)
     sphere("pom", (0.035, 0.065, 0.25), 0.02, S.WHITE, g, 12, 8)
-    words("GERALD", 0.075, LEATHER, g, (0.02, 0, -0.27), 0.002)
+    words("GERALD", 0.075, LEATHER, g, (0.02, -0.07, -0.28), 0.002)
+    pinch(g, (0, 0.17, -0.36))
     return g
+
+
+def pinch(parent, loc):
+    """left hand holding the bottom edge of a card: fingers behind it, thumb in front; wrist = WRIST below the edge"""
+    g = empty("pinch", loc, parent)
+    sphere("palm", (-0.035, 0, -0.13), (0.085, 0.125, 0.12), SKIN, g, 32, 20)
+    for i in range(4):
+        y = -0.095 + i * 0.063
+        tube("f", [(-0.07, y, -0.12), (-0.085, y, -0.02), (-0.05, y, 0.12)], 0.036, SKIN, g, [1.2, 1.1, 0.95])
+        sphere("tip", (-0.05, y, 0.12), 0.034, SKIN, g, 16, 10)
+    tube("th", [(-0.0, -0.06, -0.15), (0.075, -0.03, -0.07), (0.06, 0.02, 0.05)], 0.044, SKIN, g, [1.25, 1.15, 0.95])
+    sphere("tt", (0.06, 0.02, 0.05), 0.042, SKIN, g, 20, 14)
+    sphere("nl", (0.093, 0.025, 0.062), (0.012, 0.027, 0.032), mat("nailO", (0.95, 0.66, 0.55), 0.2, coat=1), g, 16, 10)
+    lathe("cuff", [(0.095, 0), (0.115, 0.01), (0.12, 0.09), (0.1, 0.1)], SHIRT, g, 32).location = (-0.04, 0, -0.33)
+    return g
+
+
+def fist(parent, r, zs, a0, a1, palm, cuff, thumb, cy=0.0):
+    """a hand closed round something: fingers = arcs of radius r at heights zs, from angle a0 to a1 (0 = towards the camera)"""
+    sphere("palm", palm, (0.09, 0.09, 0.13), SKIN, parent, 32, 20)
+    for z in zs:
+        A = [math.radians(lerp(a0, a1, k / 7)) for k in range(8)]
+        tube("f", [(r[0] * math.cos(q), r[1] * math.sin(q) + cy, z) for q in A], 0.034, SKIN, parent, [1.15, 1.15, 1.1, 1.1, 1.05, 1, 1, 0.95])
+        q = A[-1]
+        sphere("tip", (r[0] * math.cos(q), r[1] * math.sin(q) + cy, z), 0.0325, SKIN, parent, 16, 10)
+    tube("th", thumb, 0.04, SKIN, parent, [1.2, 1.1, 0.95])
+    sphere("tt", thumb[-1], 0.038, SKIN, parent, 16, 10)
+    c = lathe("cuff", [(0.095, 0), (0.115, 0.01), (0.12, 0.09), (0.1, 0.1)], SHIRT, parent, 32)
+    c.location, c.rotation_mode = cuff[0], "QUATERNION"
+    c.rotation_quaternion = zq(Vector(cuff[1]))
+    c["keep"] = 1
+
+
+def held(o, local):
+    return o.location + o.rotation_euler.to_matrix() @ Vector(local)
+
+
+def mug_hand(H, m):
+    reach(H, 1, held(m, MUG_W), (-0.5, -0.8, -0.6), 1.1)
+
+
+MUG_W = (-0.2, -0.2, 0.06)
+
+
+def held_mug():
+    g = track(mug(None, HIDE))
+    d = Vector((0.75, 0.35, 0.3))
+    fist(g, (0.165, 0.165), (0.05, 0.115, 0.18, 0.245), -95, 40, (-0.05, -0.165, 0.14), (Vector((-0.13, -0.2, 0.08)) - d.normalized() * 0.06, d), [(-0.1, -0.14, 0.18), (-0.16, -0.02, 0.24), (-0.1, 0.12, 0.25)])
+    return g
+
+
+def reach(H, i, wrist, pole, arm):
+    """move one arm by hand after P(): wrist in world space, elbow towards pole"""
+    u, l, hd, s = H["arms"][i]
+    M = H["hip"].rotation_euler.to_matrix()
+    q, p = M.transposed() @ (Vector(wrist) - H["hip"].location), Vector((0, s * 0.42, 0.8))
+    j, q = two_bone(p, q, UP * arm, LO * arm, pole)
+    put(u, p, zq(j - p), (1, 1, arm)); put(l, j, zq(q - j), (1, 1, arm)); put(hd, q, None, 0)
 
 
 # ---------------------------------------------------------------- shots: each returns pose(t)
@@ -197,6 +257,9 @@ def shot_family():
              brow=-0.95, browup=lerp(0.8, 0.45, aw), lid=0.0 + 0.1 * aw, eye=lerp(1.12, 1.0, aw))
         lips(H, T0 + t, "scared" if t < 1.3 else "rest" if False else ("scared" if t < 1.35 else "ee"), lerp(0.8, 0.3, aw))
         put(ph, L + Vector((0.13, -0.02, 0.52)), (0.1 * math.sin(3 * t) - 0.06, 0.05, 0.08), 1.0 if t > 1.2 else 0)
+        if t > 1.2:
+            w = ph.location + ph.rotation_euler.to_matrix() @ Vector((-0.04, 0.17, -0.66))
+            reach(H, 0, w, (0.1, 0.7, -1), 1.12)
         z = back(t, 0, 0.35, 0.8)
         cam((lerp(4.1, 3.6, z), 0.3, -0.35), (0, lerp(-0.2, 0.17, aw), lerp(-0.85, -1.0, aw)), lerp(54, 36, aw), 0.8, (0.4, 0.0, -0.85))
     return pose
@@ -281,7 +344,7 @@ def shot_bored():
     H, _ = guy()
     for g, _ in _:
         put(g, HIDE)
-    m, w = track(mug(None, HIDE)), walkie()
+    m, w = held_mug(), walkie()
 
     def pose(t):
         power(off_time(t, 0.12), work)
@@ -297,6 +360,8 @@ def shot_bored():
         lips(H, T, "flat")
         put(m, Rh + Vector((0.1, 0.05, -0.02)), (0, -0.85 * sip, -0.5), 1.05)
         put(w, Lh + Vector((0.12, -0.02, 0.1)), (0.12, -0.12, 0.25))
+        mug_hand(H, m)
+        reach(H, 0, held(w, (-0.12, 0.07, -0.29)), (-0.2, 0.8, -1), 1.1)
         z = ease(t, 0, 4.75)
         cam((lerp(4.6, 4.0, z), 0.75, FLOOR + 2.75), (0, 0.02, FLOOR + 2.45), 42, 0.9, (0.45, 0, FLOOR + 2.8))
     return pose
@@ -312,7 +377,7 @@ def shot_factory():
         phone(None, 3.0, 4.75); platform(None, 2.6); wallscreen(dead=i == 4)
         PO.append(guy())
         if i == 4:
-            mg = track(mug(None, HIDE))
+            mg = held_mug()
         S.COL = keep
         U.append(c)
     R, DZ, DA = 52.0, 7.9, 5.0
@@ -354,6 +419,7 @@ def shot_factory():
                 Rh = Vector((0.55, -0.35, FLOOR + 1.65))
                 stand(H, t, ((0.15, 0.62, FLOOR + 1.15), Rh), head=(0, 0, 0.5 * ease(t, 0.1, 0.5) - 0.9 * ease(t, 0.8, 1.2)), **BORED)
                 put(mg, Rh + Vector((0.1, 0.05, -0.02)), (0, 0, -0.5))
+                mug_hand(H, mg)
                 say(H, flat=1)
             else:
                 hold(H, G, 0.5 * math.sin(w * 0.5), 0.9 * math.sin(w), head=(0.1 * math.sin(w), -0.1, 0.25 * math.sin(w * 0.8 + i)), **TERROR)
@@ -374,7 +440,7 @@ def shot_again():
     for d, _ in work:
         DATA.append((d, "energy"))
     H, G = guy()
-    m = track(mug(None, HIDE))
+    m = held_mug()
     JUMP, GRAB, SNAP = 0.92, 1.16, 1.34
 
     def pose(t):
@@ -389,10 +455,12 @@ def shot_again():
             sigh = 0.05 * bump(t, 0.1, 0.45)
             Rh = vlerp((0.52, -0.42, FLOOR + 1.6), (0.25, -1.6, FLOOR + 1.5), ease(t, 0.3, 0.6))
             hs = [vlerp((0.12, 0.62, FLOOR + 1.15 - sigh), (0.0, 0.62, -0.34), up), vlerp(Rh, (0.0, -0.62, -0.34), up)]
-            P(H, (0, 0, 0), 0, (-0.12, 0, FLOOR + 1.24 - cr + j - sigh), (0, 0.12 * cr, 0), hs, [(0.02, s * 0.2, FLOOR + 0.1 + j * 0.9) for s in (1, -1)], arm=lerp(1.12, ARM, up), head=(0, 0.1 * bump(t, 0.05, 0.5) - 0.2 * up, 0), brow=0.1, lid=0.34 + 0.6 * bump(t, 0.1, 0.35), toes=(0.6 * ease(t, JUMP, GRAB),) * 2)
+            P(H, (0, 0, 0), 0, (-0.12, 0, FLOOR + 1.24 - cr + j - sigh), (0, 0.12 * cr, 0), hs, [(0.02, s * 0.2, FLOOR + 0.1 + j * 0.9) for s in (1, -1)], arm=lerp(1.12, ARM, up), head=(0, 0.1 * bump(t, 0.05, 0.5) - 0.2 * up, 0), brow=0.1, lid=0.34 + 0.25 * bump(t, 0.1, 0.35), toes=(0.6 * ease(t, JUMP, GRAB),) * 2)
             for _, _, hd, _ in H["arms"]:
                 put(hd, None, None, 1.15)
             put(m, Rh + Vector((0.1, 0.05, -0.02)), (0, 0, -0.5), 1.05 if t < 0.62 else 0)
+            if t < 0.62:
+                mug_hand(H, m)
             lips(H, T0 + t, "flat")
         else:
             put(m, HIDE)
