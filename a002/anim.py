@@ -13,7 +13,7 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 import scene as S
 
 FPS = 30
-SHOTS = [("rise", 0, 142 / 30), ("sees", 142 / 30, 5.7), ("time", 5.7, 206 / 30), ("fall", 206 / 30, 8.2), ("one3", 22.7, 761 / 30)]   # v3: one unbroken move from the fingernail to the tower, then the man; the last shot (choose2, 99 frames) is reused from the v2 render
+SHOTS = [("chase", 0, 2.0), ("wide", 2.0, 142 / 30), ("sees", 142 / 30, 5.7), ("time", 5.7, 206 / 30), ("fall", 206 / 30, 8.2), ("one3", 22.7, 761 / 30), ("ride", 761 / 30, 877 / 30)]   # v3: one unbroken move from the fingernail to the tower, then the man; the last shot (choose2, 99 frames) is reused from the v2 render
 a = S.args
 OUTDIR, F0, F1 = a[1], int(a[4]), int(a[5])
 STEP = int(a[6]) if len(a) > 6 else 1
@@ -849,6 +849,169 @@ def shot_rise():
         j = 0.1 * h * bump(t, hit, hit + 0.12) + 0.006 * h * math.sin(43 * t) * go
         cam((x + d * math.cos(a_), d * math.sin(a_), h * lerp(lerp(2.5, 1.25, go), 0.05, end) + j), (x + h * lerp(0.6, 0.27, end), -0.1 * h * end, h * lerp(0.72, 0.52, end) + j), lerp(38, 26, ease(t, 0.8, 4.0)), lerp(0.008, 0.0015, ease(t, 0.5, 3.5)), (x + h * 0.3, 0, h * 0.5), 0.05 * bump(t, 1.0, 4.2))
     return pose
+
+
+def big_world(bright=1.0):
+    world((0.02, 0.09, 0.21), 0.16)
+    f_ = grid_mat("floor", (0.03, 0.17, 0.42), (0.75, 0.9, 1.0), ((0.01, 0.3), (0.1, 0.5), (1.0, 0.75), (10.0, 0.9), (100.0, 1.0)), 0.22)
+    obj("floorp", [(-15000, -15000, 0), (15000, -15000, 0), (15000, 15000, 0), (-15000, 15000, 0)], [(0, 1, 2, 3)], f_, None, False).location = (55.545, 55.545, 0)
+
+
+def shot_chase():
+    """v4 shot 1: racing along with the wave, low and close, banking"""
+    big_world()
+    key, fill = area((0, 0, 1), (0, 0, 0), 1, 0.18, (0.95, 0.98, 1), False), area((0, 0, 1), (0, 0, 0), 1, 0.2, (0.4, 0.7, 1), False)
+    track(key, fill)
+    DATA.extend([(key.data, "energy"), (fill.data, "energy")])
+    c, fg, hit, b = Chain(1, 24), finger(), 0.3, 0.2
+
+    def pose(t):
+        x = lerp(-0.0105, -DD * 0.005 - 0.0002, ease(t, 0.0, hit - 0.02) ** 1.5) + 0.0024 * ease(t, hit - 0.08, hit + 0.08) - 0.03 * ease(t, hit + 0.12, hit + 0.35)
+        put(fg, (x, 0, 0.0036 + 0.003 * (1 - ease(t, 0, 0.2))) if t < 1.0 else HIDE)
+        q = max(0, t - hit)
+        i = 6.5 * q + 1.6 * q * q
+        c.pose(i * b if q > 0 else -1, 0.0, b)
+        go = ease(t, 0.25, 0.85)
+        x, h = c.at(i + 0.9 * go)
+        s = max(1, h / 0.25)
+        for l, r_, e_ in ((key, (0.25, -0.35, 0.6), 6.2), (fill, (-0.3, 0.5, 0.3), 3.4)):
+            put(l, Vector((x, 0, 0)) + Vector(r_) * s, None, s)
+            l.rotation_euler = (-Vector(r_)).to_track_quat("-Z", "Y").to_euler()
+            l.data.energy = e_ * s * s
+        d = h * lerp(6.0, 2.5, go)
+        a_ = lerp(-1.3, lerp(-2.0, -1.0, ease(t, 0.7, 2.0)), go)      # from behind the wave to beside it
+        j = 0.02 * h * math.sin(47 * t) * go
+        cam((x + d * math.cos(a_), d * math.sin(a_), h * lerp(2.2, lerp(1.7, 0.4, ease(t, 0.9, 1.9)), go) + j), (x + h * lerp(0.6, 1.0, go), 0, h * lerp(0.7, 0.85, go) + j), lerp(38, 19, go), lerp(0.008, 0.003, go), (x + h * 0.3, 0, h * 0.5), 0.2 * math.sin(3.2 * (t - 0.4)) * go)
+    return pose
+
+
+def shot_wide():
+    """v4 shot 2: far away, the whole staircase comes towards us and ends next to the tower"""
+    big_world()
+    c = Chain(16, 29)
+    p = c.x[-1]
+    area((p + 500, -900, 1000), (p - 100, 0, 200), 4.6e7, 260, (1, 0.97, 0.92), False)
+    area((p - 700, 700, 600), (p - 200, 0, 200), 1.9e7, 260, (0.35, 0.65, 1), False)
+    e = eiffel()
+    e.scale, e.location, e.rotation_euler = (100,) * 3, (p + 290, -60, 0), (0, 0, 0.35)
+    HIT = 1.88      # number 29 starts to go as the tower is named
+
+    def pose(t):
+        beat = 0.15
+        c.pose(t, HIT - 13 * beat, beat, 9, 1.15)
+        k, z = ease(t, 0, 2.75), ease(t, 1.5, 2.72)
+        j = 3 * bump(t, HIT, HIT + 0.2)
+        cam((p + lerp(900, 800, k), lerp(-1500, -960, k), lerp(300, 40, k) + j), (p + lerp(-40, 95, k), 0, lerp(190, 232, k) + j), lerp(41, 33, k), 0.0004, (p, 0, 200), 0.04 * (1 - k))
+    return pose
+
+
+def shot_ride():
+    """v4 ending: he goes with the dominoes, jumps from top to top and lands on the big one"""
+    bg = room(size=60, levels=((1.0, 1.0),), wall=False)
+    sun = area((34, 0, 9), (8, 0, 2), 0, 7, (1, 0.72, 0.42), False)
+    area((-2, -10, 12), (9, 0, 1), 2600, 2.5, (0.85, 0.93, 1), False)
+    c = Chain(14, 18)
+    big = domino(19)
+    H = figure()
+    em = sky(bg)
+    DATA.extend([(sun.data, "energy"), (em, "default_value"), (bg.inputs[1], "default_value")])
+    px = c.x[-1] + GAP * hgt(18) + DD * G + 0.2
+    LAND, LEAP = 1.95, 1.02
+    HOP = [-0.2, 0.06, 0.32, 0.56, 0.79]       # when his foot is on top of 14, 15, 16, 17, 18
+    top = lambda i, th: Vector((c.x[i] - 0.5 * DD * hgt(14 + i) * math.cos(th) + hgt(14 + i) * math.sin(th), 0, hgt(14 + i) * math.cos(th) + 0.5 * DD * hgt(14 + i) * math.sin(th)))
+    END = Vector((px + 6.2, 0, DD * G))
+
+    def pose(t):
+        th = c.pose(t, -0.2, 0.25)
+        q = cl((t - 0.85) / (LAND - 0.85))
+        tb = q ** 2.4 * math.pi / 2
+        put(big, (px, 0, 0), (0, tb, 0), G)
+        air, run = 0.0, 1.0
+        if t < LEAP:
+            i = max([k for k, h_ in enumerate(HOP) if t >= h_] or [0])
+            if i < 4 and t > HOP[i]:
+                u = cl((t - HOP[i] - 0.05) / (HOP[i + 1] - HOP[i] - 0.05))
+                m = top(i, th[i]).lerp(top(i + 1, th[i + 1]), u) + Vector((0, 0, 0.55 * hgt(14 + i) ** 0.6 * 4 * u * (1 - u)))
+                air = math.sin(math.pi * u)
+            else:
+                m = top(i, th[i])
+        elif t < LAND:                          # the big jump
+            u = (t - LEAP) / (LAND - LEAP)
+            a_ = top(4, th[4]) if t < LEAP + 0.02 else S0[0]
+            m = Vector((lerp(a_.x, END.x, u ** 1.35), 0, lerp(a_.z, END.z, u) + 4.6 * 4 * u * (1 - u) * 0.8))
+            air, run = 1.0, 0.0
+            if tb > 0.05:                       # never through the falling giant
+                s_ = (m.x - (px - DD * G * math.cos(tb))) / (G * math.sin(tb))
+                if 0 < s_ < 1:
+                    m.z = max(m.z, DD * G * math.sin(tb) + s_ * G * math.cos(tb))
+        else:
+            m, run = END.copy(), 0.0
+        if t < LEAP + 0.02:
+            S0[0] = top(4, th[4])
+        lq = t - LAND
+        if t < LEAP:
+            ph = t * 13
+            st = step(ph, 0.3, 0.16)
+            cr = 0.1 * bump(t, LEAP - 0.2, LEAP + 0.05)
+            P(H, m, 0.0, hip=(0, 0, 0.92 - cr), lean=(0, 0.22, 0), head=(0, -0.25, 0), hands=((0.3 * math.cos(ph + math.pi), 0.26, 1.08 + 0.1 * math.sin(ph)), (0.3 * math.cos(ph), -0.26, 1.08 - 0.1 * math.sin(ph))), **st)
+        elif t < LAND:
+            u = (t - LEAP) / (LAND - LEAP)
+            w = 0.12 * math.sin(16 * t)
+            tk = bump(u, 0.05, 0.95)
+            P(H, m, 0.0, hip=(0, 0, 0.94), lean=(0, lerp(0.35, 0.1, u), 0), head=(0, -0.1 + 0.4 * u, 0), hands=((0.12 + w, 0.62, 1.5 + 0.12 * tk), (0.12 - w, -0.62, 1.5 + 0.12 * tk)),
+              feet=((lerp(0.35, 0.1, u), 0.12, 0.1 + 0.42 * tk), (lerp(-0.4, 0.0, u), -0.12, 0.1 + 0.25 * tk)), toes=(0.3 * tk, 0.6 * tk))
+        else:
+            cr = 0.5 * (1 - ease(lq, 0.32, 0.95)) * ease(lq, -0.02, 0.07)
+            up = ease(lq, 0.35, 1.0)
+            P(H, m, 0.0, hip=(-0.12 * cr, 0, 0.94 - cr), lean=(0, 0.95 * cr, 0), head=(0, 0.35 * (1 - up) - 0.12 * up, 0), hands=(Vector((-0.25, 0.55, 0.95)).lerp(Vector((0.03, 0.3, 0.8)), up), Vector((0.3, -0.14, 0.12)).lerp(Vector((0.03, -0.3, 0.8)), up)),
+              feet=((lerp(0.2, 0.0, up), 0.12, 0.075), (lerp(-0.22, 0.0, up), -0.12, 0.075)))
+        o_ = ease(t, 0.95, 1.95)
+        sun.data.energy, em.default_value = 250 + 5200 * o_, 0.7 + 1.1 * o_
+        bg.inputs[1].default_value = 0.3 + 0.75 * o_
+        e_ = ease(t, 1.1, 2.0)
+        k = ease(t, 2.0, 3.9)
+        j = 0.09 * math.exp(-8 * max(0, lq)) * math.sin(55 * lq) if lq > 0 else 0
+        side = m + Vector((-5.6, -4.6, 0.7))
+        end = END + Vector((-9.6 + 1.0 * k, -3.6 + 0.3 * k, 2.0 - 0.2 * k))
+        loc = side.lerp(end, e_)
+        loc.z = max(loc.z, 0.6) + j
+        tg = (m + Vector((1.4, 0, 1.2))).lerp(END + Vector((0, -0.05, 1.25)), ease(t, 1.5, 2.0))
+        tg.z += j
+        cam(loc, tg, lerp(24, 33, e_), 0.0012, m + Vector((0, 0, 1)))
+    S0 = [Vector((0, 0, 0))]
+    return pose
+
+
+def sky(bg):
+    """sunset sky and the soft sun of shot_choose2; returns the sun's strength socket"""
+    nt = S.scene.world.node_tree
+    N, L = nt.nodes, nt.links
+    tc, sep, ramp = N.new("ShaderNodeTexCoord"), N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeValToRGB")
+    L.new(tc.outputs["Generated"], sep.inputs[0])
+    L.new(sep.outputs["Z"], ramp.inputs[0])
+    cr = ramp.color_ramp
+    cr.elements[0].position, cr.elements[0].color = 0.0, (1.0, 0.42, 0.13, 1)
+    cr.elements[1].position, cr.elements[1].color = 0.55, (0.006, 0.03, 0.12, 1)
+    for ps, co in ((0.1, (0.75, 0.22, 0.16, 1)), (0.26, (0.12, 0.09, 0.26, 1))):
+        cr.elements.new(ps).color = co
+    L.new(ramp.outputs[0], bg.inputs[0])
+    sm = mat("sunm", (0, 0, 0), 1.0)
+    nt = sm.node_tree
+    N, L = nt.nodes, nt.links
+    lw, rp, em, tr, mx = (N.new("ShaderNode" + k) for k in ("LayerWeight", "ValToRGB", "Emission", "BsdfTransparent", "MixShader"))
+    lw.inputs[0].default_value = 0.5
+    rp.color_ramp.elements[0].position, rp.color_ramp.elements[0].color = 0.0, (1, 1, 1, 1)
+    rp.color_ramp.elements[1].position, rp.color_ramp.elements[1].color = 0.85, (0, 0, 0, 1)
+    rp.color_ramp.elements.new(0.22).color = (0.75, 0.75, 0.75, 1)
+    rp.color_ramp.elements.new(0.32).color = (0.2, 0.2, 0.2, 1)
+    em.inputs[0].default_value = (1, 0.72, 0.36, 1)
+    L.new(lw.outputs["Facing"], rp.inputs[0])
+    L.new(rp.outputs[0], mx.inputs[0])
+    L.new(tr.outputs[0], mx.inputs[1])
+    L.new(em.outputs[0], mx.inputs[2])
+    L.new(mx.outputs[0], next(n for n in N if n.type == "OUTPUT_MATERIAL").inputs[0])
+    track(sphere("sunb", (110, 33, 13), 22, sm, None, 64, 40))
+    return em.inputs[1]
 
 
 def shot_one3():

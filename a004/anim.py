@@ -269,16 +269,60 @@ POP = (0.35, 0.68, 1.0)
 GONE = 1.6
 
 
+def openable(fs):
+    """fingers that straighten up behind the bar when they let go (owner 2026-12-23: never slide under the bar). returns set(i, 0..1)"""
+    R, out = RAIL_R + 0.035, []
+    for n, e in enumerate(fs):
+        old, tip, nail = (next(c for c in e.children if c.name.split(".")[0] == n_) for n_ in ("f", "tip", "nl"))
+        A = [math.radians(x) for x in (205, 160, 115, 70, 25, -8 - 6 * (n in (1, 2)))]
+        lean = (0.03, 0.0, -0.02, 0.02)[n]
+        P1 = [(R * math.cos(q), 0, R * math.sin(q)) for q in A]
+        P2 = [(-0.15, 0, -0.07), (-0.176, lean * 0.2, 0.03), (-0.17, lean * 0.6, 0.12), (-0.13, lean, 0.195), (-0.068, lean * 1.4, 0.245), (0.005, lean * 1.8, 0.262)]
+        ms = []
+        for p in (P1, P2):
+            c = tube("f", p, 0.036, SKIN, e, [1.15, 1.1, 1.1, 1.05, 1, 0.9])
+            dg = bpy.context.evaluated_depsgraph_get()
+            ms.append(bpy.data.meshes.new_from_object(c.evaluated_get(dg)))
+            bpy.data.objects.remove(c, do_unlink=True)
+        assert len(ms[0].vertices) == len(ms[1].vertices)
+        o = bpy.data.objects.new("fm", ms[0])
+        S.COL.objects.link(o)
+        o.parent = e
+        o.shape_key_add(name="b")
+        k = o.shape_key_add(name="open", from_mix=False)
+        for d, v in zip(k.data, ms[1].vertices):
+            d.co = v.co
+        bpy.data.objects.remove(old, do_unlink=True)
+        for f in o.data.polygons:
+            f.use_smooth = True
+        track(tip, nail)
+        DATA.append((k, "value"))
+        out.append((k, tip, nail, Vector(P1[-1]), Vector(P2[-1])))
+
+    def put_(i, q):
+        k, tip, nail, a_, b_ = out[i]
+        k.slider_max = 1.5
+        k.value = q
+        t_ = a_.lerp(b_, q)
+        put(tip, t_)
+        put(nail, t_ + Vector((0.028, 0, 0.02)).lerp(Vector((0.012, 0, 0.026)), cl(q)))
+    return put_
+
+
 def shot_slip():  # finger by finger
     abyss(); lights(); phone()
     H, G = guy()
+    let = openable(G[1][1])
 
     def pose(t):
-        f = [back(t, p, p + 0.1, 3) * (1 + 0.05 * math.sin(40 * t)) if t > p else 0.05 * bump(t, p - 0.2, p) for p in POP]
-        last = 0.12 * ease(t, 1.1, 1.55) * (1 + 0.6 * math.sin(50 * t))
+        # each one trembles, then opens
+        f = [back(t, p, p + 0.17, 1.2) + 0.02 * math.sin(30 * t) * ease(t, p + 0.1, p + 0.2) if t > p else 0.07 * bump(t, p - 0.25, p + 0.05) for p in POP]
+        last = 0.06 * ease(t, 1.1, 1.55) * (1 + 0.6 * math.sin(50 * t))
         off = ease(t, GONE, GONE + 0.12)
-        hold(H, G, 0.75 + 0.05 * math.sin(20 * t), 0.4 * math.sin(8 * t), L=(0.3, 0.75 + 0.1 * math.sin(9 * t), -1.35 + 0.15 * math.sin(8 * t)), drop=0.03 * len([p for p in POP if t > p]) + 1.3 * off, fing=(last + off, f[2], f[1], f[0]),
+        hold(H, G, 0.75 + 0.05 * math.sin(20 * t), 0.4 * math.sin(8 * t), L=(0.3, 0.75 + 0.1 * math.sin(9 * t), -1.35 + 0.15 * math.sin(8 * t)), drop=0.03 * len([p for p in POP if t > p]) + 1.3 * off, fing=(0, 0, 0, 0),
              head=(-0.12, -0.42, -0.35), look=(-0.4, 0.35), **TERROR)
+        for i, q in enumerate((last + 0.94 * off, f[2], f[1], f[0])):
+            let(i, q)
         if off > 0:
             put(G[1][0], (0.15 * off, -0.62, -1.6 * off))
         elif t > POP[0]:
