@@ -145,7 +145,7 @@ def s_drv():
 def s_nope():
     K, h, d, o = front(0)
     def pose(t):
-        pax(h, o, t); h.lookat((1.8, 2.9, 1.55)); h.face(lid=.1 + blink(t, .2), brow=.7 * ez(t, 19.3, 19.6), jaw=.15); drive(d, o, t, K); s = .28 * sin((t - 18.7) * 9) * (1 - ez(t, 19.3, 19.6)); d.lookat((.95, 2.8, 1.5), .8); d.head(s); p = ez(t, 19.2, 19.45); d.arm("R", vm((1.6, 2.5, 1.12), (1.52, 2.68, 1.43), p), pole=(-.8, .3, -1), f=(-.05, -.15, 1), n=(-.3, -1, 0), curl=(.02, 1.5, 1.6, 1.6), thumb=1, local=False); d.face(jaw=talk(t, (18.95, 19.95)), lid=.25, frown=.3); fcam(t, 17, 19.2)
+        pax(h, o, t); h.lookat((1.8, 2.9, 1.55)); h.face(lid=.1 + blink(t, .2), brow=.7 * ez(t, 19.3, 19.6), jaw=.15); drive(d, o, t, K); s = .28 * sin((t - 18.7) * 9) * (1 - ez(t, 19.3, 19.6)); d.lookat((.95, 2.8, 1.5), .8); d.head(s); p = ez(t, 19.2, 19.45); d.arm("R", vm((1.6, 2.5, 1.12), (1.45, 2.66, 1.38), p), pole=(-.7, .2, -1), f=(0, .05, 1), n=(-.15, 1, 0), curl=(.02, 1.5, 1.6, 1.6), thumb=1, local=False); d.face(jaw=talk(t, (18.95, 19.95)), lid=.25, frown=.3); fcam(t, 17, 19.2)
     return pose
 def s_swap():
     K, h, d, o = front(1); the_cap(h)
@@ -196,14 +196,14 @@ def drum(d, t, x, y, yaw, D):
     for sd, s in (("L", 1), ("R", -1)): d.arm(sd, (s * .13, -.44 , .74 - d.pos.z + .06 * max(0, sin(b / 2 + (0 if s > 0 else pi)))), pole=(s, .2, -.4), f=(-s * .5, -.6, -.35), n=(0, -.2, -1), curl=.12)
     d.head(.1 * sin(b / 8), .12 + .06 * sin(b / 4)); d.face(smile=1, lid=.6)
 def party(t, P, D):
-    dance(P["bride"], t, 1.12, -1.75, -.15, .1, 0); dance(P["cousin"], t, -1.28, -1.55, .25, .3, 0); dance(P["girl"], t, -.72, -2.35, 2.6, .5, 1); drum(P["driver"], t, 1.85, -.85, -.5, D)
+    dance(P["bride"], t, 1.12, -1.75, -.15, .1, 0); dance(P["cousin"], t, -1.5, -1.6, .25, .3, 0); dance(P["girl"], t, -.62, -2.75, 2.6, .5, 1); drum(P["driver"], t, 1.85, -.85, -.5, D)
 def s_salon():
     salon(); h = who("hero", "L"); P = {n: who(n) for n in ("bride", "cousin", "girl", "driver", "uncle", "aunt", "grandma")}; D = tr(darbouka((0, 0, 0))); st = pmat("stool", (.2, .1, .05), .5); box("stl", (1.65, -1.05, 0), (2.05, -.65, .42), st, bev=.03); C = confetti(130); tr(*C); world((.6, .5, .45), .35, .45)
     def pose(t):
         confetti_pose(C, t); party(t, P, D); sit(h, 0, .22, 0, .47); seat_hands(h, .64); h.head(0, .02); h.eyes((0, -4, 1.2)); h.face(lid=.42 + blink(t, .5))
         sit(P["uncle"], -.62, .22, .15, .47); u = P["uncle"]; w = .5 + .5 * sin(t * 13); [u.arm(sd, (s * (.05 + .1 * w), -.34, 1.2), pole=(s, 0, -.8), f=(0, -.45, 1), n=(-s, 0, 0), curl=.08) for sd, s in (("L", 1), ("R", -1))]; u.lookat((-.8, -2, 1.3), .7); u.face(smile=1, jaw=.3)
         sit(P["aunt"], .62, .22, -.35, .47, sc=.12); a = P["aunt"]; seat_hands(a, .66); a.arm("R", (-.1, -.15, a.hipz + .62), pole=(-1, 0, -.4), f=(.35, -.2, .9), n=(0, 1, -.1), curl=.1); a.lookat((1.2, -1.7, 1.4), .6); a.face(jaw=.95 * abs(sin(t * 22)) * .5 + .4, lid=.5)
-        g = P["grandma"]; g.root((-1.42, -.35, 0), .5); g.stand(.08); g.spine(.08, .08 * sin(t * 6.4)); [g.arm(sd, (s * .13, -.02, .72), pole=(0, 1, 0), f=(0, 0, -1), n=(-s, 0, 0)) for sd, s in (("L", 1), ("R", -1))]; g.head(.2, 0, .1 * sin(t * 6.4)); g.face(smile=1)
+        g = P["grandma"]; g.root((-.98, -.62, 0), .25); g.stand(.08); g.spine(.08, .08 * sin(t * 6.4)); [g.arm(sd, (s * .13, -.02, .72), pole=(0, 1, 0), f=(0, 0, -1), n=(-s, 0, 0)) for sd, s in (("L", 1), ("R", -1))]; g.head(.2, 0, .1 * sin(t * 6.4)); g.face(smile=1)
         k = ez(t, 29.05, 29.95); camera(vm((0, -1.35, 1.24), (.0, -5.4, 2.05), k), vm((0, .2, 1.12), (0, -.6, 1.05), k), mix(34, 25, k), 0, t)
     return pose
 def s_groom():
@@ -214,7 +214,7 @@ def s_groom():
         h.lookat(vm((0, -.2, 1.5), (0, -4, 1.3), ez(t, 32.7, 33.0)), .85); h.face(lid=.42 + blink(t, .2)); b.root((.66, -.08, 0), -.35); b.spine(0, -.05); b.stand(); b.arm("R", (.28, -.02, 1.22), pole=(-.3, 0, -1), f=(-.8, .3, .4), n=(-.3, 1, -.2), curl=.25, local=False); b.arm("L", (.18, -.2, 1.02), pole=(1, .3, -.4), f=(-.8, -.4, 0), n=(0, .4, 1), curl=.4)
         b.lookat(vm((.05, -.3, 1.62), (0, -4, 1.35), ez(t, 32.75, 33.05)), .9); b.face(smile=1.2, lid=.1 + blink(t, 1.4)); w = .5 + .5 * sin(t * 13)
         for n, x, yw in (("uncle", -1.32, .35), ("aunt", 1.42, -.45)): c = P[n]; c.root((x, .0 - .12, 0), yw); c.stand(); [c.arm(sd, (s * (.05 + .1 * w), -.34, 1.3 * c.hipz / .93), pole=(s, 0, -.8), f=(0, -.45, 1), n=(-s, 0, 0), curl=.08) for sd, s in (("L", 1), ("R", -1))]; c.lookat((0, -.2, 1.5), .7); c.face(smile=1, jaw=.3)
-        q = ez(t, 32.15, 32.45); z = ez(t, 32.5, 34.4); camera(vm(vm((-.5, -2.2, 1.3), (.02, -3.0, 1.32), q), (.03, -2.55, 1.4), z), vm(vm((-.66, 0, 1.2), (.0, 0, 1.2), q), (.04, 0, 1.3), z), 28, 0, t)
+        q = ez(t, 32.15, 32.45); z = ez(t, 32.5, 34.4); camera(vm(vm((-1.0, -2.0, 1.3), (.02, -3.0, 1.32), q), (.03, -2.55, 1.4), z), vm(vm((-1.02, 0, 1.2), (.0, 0, 1.2), q), (.04, 0, 1.3), z), mix(33, 28, q), 0, t)
     return pose
 # ================================================================== bake + render
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)

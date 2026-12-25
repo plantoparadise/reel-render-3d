@@ -9,6 +9,11 @@ class Human:
         s.ob = {}
         for o in dst.objects: bpy.context.scene.collection.objects.link(o); s.ob[o.name.split(".")[0]] = o
         s.r = r = next(o for o in dst.objects if o.type == "ARMATURE"); s.name = name
+        for o in dst.objects:   # the shirt's relief map has hard black edges: dark ragged seams
+            if "t-shirt" in o.name and o.type == "MESH":
+                for m in o.data.materials:
+                    for n in m.node_tree.nodes:
+                        if n.type == "BSDF_PRINCIPLED": [m.node_tree.links.remove(l) for l in list(n.inputs["Normal"].links)]
         s.b = {b.name: b for b in r.data.bones}; s.rel, s.par = {}, {}
         for n, b in s.b.items(): s.par[n] = b.parent.name if b.parent else None; s.rel[n] = (b.parent.matrix_local.inverted() if b.parent else Matrix()) @ b.matrix_local
         for p in r.pose.bones: p.rotation_mode = "QUATERNION"
@@ -59,6 +64,9 @@ class Human:
         s.rot(a, (s.H(b) - A).rotation_difference(E - A)); s.rot(b, (s.H(e) - E).rotation_difference(t - E))
     def arm(s, sd, tgt, pole=None, f=None, n=None, curl=.25, thumb=.2, local=True):
         """tgt = wrist; f = where the fingers point, n = where the palm looks; local = in body axes"""
+        for bn in list(s.q):   # a new pose starts from a relaxed arm, never on top of the last one
+            if bn.endswith("." + sd) and bn.startswith(("upperarm", "lowerarm", "wrist", "finger")): del s.q[bn]
+        s.c = {}
         g = 1 if sd == "L" else -1; w = (lambda v: s.d(v)) if local else V; T = s.at(tgt) if local else V(tgt)
         s.ik("upperarm01." + sd, "lowerarm01." + sd, "wrist." + sd, T, w(pole) if pole is not None else s.d((g * .5, .5, -1)))
         if f is not None:

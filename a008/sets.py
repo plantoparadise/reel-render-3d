@@ -144,6 +144,9 @@ def van(face=True):
     for s, a in ((1, "+x"), (-1, "-x")): pic("dst", "dest.png", (s * .962, .2, .68), (s * .962, 1.0, .92), a, r) if False else pic("dst", "dest.png", (s * .957, -.2, .62), (s * .957, .95, .85), a, r)
     pic("dstb", "dest.png", (-.55, 2.335, .98), (.55, 2.335, 1.2), "+y", r); gl = glass("vgl", (.02, .03, .035), .05)
     me = bpy.data.meshes.new("wsg"); me.from_pydata([(-.84, -1.7, 1.24), (.84, -1.7, 1.24), (.84, -1.13, 1.9), (-.84, -1.13, 1.9)], [], [(0, 1, 2, 3)]); me.materials.append(gl); q = bpy.data.objects.new("wsg", me); bpy.context.scene.collection.objects.link(q); q.parent = r
+    q = pic("hoodtxt", "hood.png", (-.31, 0, 0), (.31, 0, 1), "-y", r, .5)
+    for v, (y, z) in zip(q.data.vertices, ((-2.06, 1.143), (-2.06, 1.143), (-1.84, 1.198), (-1.84, 1.198))): v.co.y, v.co.z = y, z
+    for x, d in ((-.1, -.55), (.72, .12)): wire([(x, -1.735, 1.235), (x + (d - x) * .5, -1.66, 1.32), (d, -1.6, 1.39)], .011, rub, r); ell("wp", (x, -1.735, 1.232), (.028, .028, .02), rub, r)
     box("dash", (-.88, -1.7, .8), (.88, -1.16, 1.17), dash, r, .05); box("rmir", (-.13, -1.1, 1.78), (.13, -1.07, 1.86), rub, r, .01)
     for x in (.42, -.42): box("st", (x - .25, -.78, .72), (x + .25, -.22, .93), seat, r, .05); box("sb", (x - .25, -.24, .85), (x + .25, -.1, 1.52), seat, r, .06); box("hr", (x - .13, -.21, 1.55), (x + .13, -.12, 1.74), seat, r, .04)
     for y in (.75, 1.65): box("st", (-.8, y - .5, .72), (.8, y, .93), seat, r, .05); box("sb", (-.8, y - .02, .85), (.8, y + .1, 1.5), seat, r, .06)
