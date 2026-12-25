@@ -119,6 +119,12 @@ def hand_q(H, i, finger, palm):
     H["arms"][i][2].rotation_quaternion = (H["hip"].rotation_euler.to_matrix().transposed() @ R).to_quaternion()
 
 
+def no_legs(H):
+    for th, sn, ft, _ in H["legs"]:
+        for o in (th, sn, *ft.children):
+            o.hide_render = True
+
+
 UPF = ((0, 0, 1), (1, 0, 0))  # fingers up, palm to the front
 
 
@@ -233,6 +239,7 @@ def shot_park():
     car, ws = old_car()
     A, B = creditor(), friend()
     five(B)
+    no_legs(B)
     smk = smoke(46)
     STOP = 0.62
 
@@ -412,8 +419,8 @@ def shot_wash():
         else:
             k = ease(t, SLAP - 0.05, SLAP + 0.02)
             sp = math.exp(-7 * max(0, t - SLAP)) * sin(40 * max(0, t - SLAP))
-            a0, b0 = V(CX + 0.95, 2.35, 2.75), V(CX, 1.02, 2.24)
-            put(bx, a0.lerp(b0, k) + V(0, 0, 0.05 * sp), Euler((lerp(0.05, 0.62, k), 0, pi / 2)), (1 + 0.3 * sp, 1.12 - 0.12 * sp + 0.12 * (1 - k), 1.0 - 0.15 * sp))
+            a0, b0 = V(CX + 0.95, 2.35, 2.75), V(CX, 0.78, 2.3)
+            put(bx, a0.lerp(b0, k) + V(0, 0, 0.05 * sp), (Matrix.Rotation(lerp(0.05, 0.8, k), 3, "X") @ Matrix.Rotation(pi / 2, 3, "Z")).to_euler(), (1 + 0.3 * sp, 1.12 - 0.12 * sp + 0.12 * (1 - k), 1.0 - 0.15 * sp))
         for i, o in enumerate(bub):
             q = random.Random(i)
             u = (t * 0.55 + q.random()) % 1
@@ -807,7 +814,7 @@ def shot_money():
         ay = -2.28
         a0 = V(CX + 1.32, ay, FZ)
         hr = V(0.3, -0.75, 1.8).lerp(V(0.25, -0.85, 2.42), cl(up, 0, 1.1))
-        P(A, a0, 0.75, lean=(0, -0.05 - 0.2 * rec * (1 - ease(t, F5 + 0.4, F5 + 0.6)), 0), hands=((0.55, 0.45, 1.75 + 0.1 * sin(t * 14) * (t < 1.3)), tuple(hr)), head=(0.06 * sin(t * 12) * (t < 1.3), -0.08 * rec, 0.45 - 0.3 * ease(t, SLAM + 0.05, SLAM + 0.2)), lid=0.3 * (1 - rec), eye=1 + 0.18 * rec, brow=0.9 * (1 - rec), browup=0.7 * rec, mouth=talk(t, 1.15) if t < 1.25 else (0.9, 0.18), look=(0.3 * (1 - ease(t, SLAM, SLAM + 0.15)), 0))
+        P(A, a0, 0.75, lean=(0, -0.05 - 0.2 * rec * (1 - ease(t, F5 + 0.4, F5 + 0.6)), 0), hands=((0.5, 0.62, 1.25 + 0.1 * sin(t * 14) * (t < 1.3)), tuple(hr)), head=(0.06 * sin(t * 12) * (t < 1.3), -0.08 * rec, 0.45 - 0.3 * ease(t, SLAM + 0.05, SLAM + 0.2)), lid=0.3 * (1 - rec), eye=1 + 0.18 * rec, brow=0.9 * (1 - rec), browup=0.7 * rec, mouth=talk(t, 1.15) if t < 1.25 else (0.9, 0.18), look=(0.3 * (1 - ease(t, SLAM, SLAM + 0.15)), 0))
         put(sg, a0 + Matrix.Rotation(0.75, 3, "Z") @ hr, (0.12 * sin(t * 24) * (t < 1.3) - 0.8 * (1 - up), 0, 0.25))
         b0 = V(CX + 0.5 - 0.75 * sl, DYC, FZ)
         h5 = V(0.55, -0.55, 1.6).lerp(V(0.78, -0.55, 2.62), cl(fce, 0, 1.15))
@@ -819,7 +826,7 @@ def shot_money():
             puff_at(o, i, t, SLAM, (CX + 1.05, q.choice((DY0, DY1)) + q.uniform(-0.1, 0.1), FZ + q.uniform(0.2, 3)), (0.4, q.uniform(-0.3, 0.3), 0.1), 0.35, 0.05, 0.22)
         z = back(t, F5 - 0.08, F5 + 0.2, 0.8)
         k = 0.08 * bump(t, SLAM, SLAM + 0.14)
-        cam(vlerp((11.6, -1.9, 4.95), (10.6, -1.7, 5.0), z) + V(0, 0, k), vlerp((2.4, -1.95, 4.5), (2.4, -1.72, 4.55), z) + V(0, 0, k), 45, 0.4, (CX + 1.1, -1.2, 4.6))
+        cam(vlerp((11.6, -1.95, 4.95), (11.3, -1.9, 4.97), z) + V(0, 0, k), vlerp((2.4, -1.98, 4.5), (2.4, -1.94, 4.52), z) + V(0, 0, k), 45, 0.4, (CX + 1.1, -1.2, 4.6))
     return pose
 
 
@@ -862,7 +869,7 @@ def shot_drive():
         at = lambda p: V(CX, y, -0.1) + R @ V(*p)
         # the neighbour, at his window, showing five
         wv = 0.12 * sin(t * 13)
-        P(B, at((0.42, 1.2, 1.42)), 0.1, hands=((0.7, 0.3, 2.1), (1.12, -0.36 + wv, 2.62)), arm=1.25, lean=(0, 0.16, 0), head=(0, -0.12, -0.1), lid=0.2, browup=0.6, brow=-0.3, mouth=(1.5, 0.7))
+        P(B, at((0.42, 1.2, 1.42)), 0.1, hands=((0.7, 0.3, 2.1), (1.12, -0.72 + wv, 2.72)), arm=1.25, lean=(0, 0.16, 0), head=(0, -0.12, -0.1), lid=0.2, browup=0.6, brow=-0.3, mouth=(1.5, 0.7))
         hand_q(B, 1, (0, wv * 2, 1), (1, 0, 0))
         # him: hangs on to the door knob, flat in the wind
         fly_ = ease(t, GO + 0.1, GO + 0.55)
@@ -898,6 +905,7 @@ def shot_free():
     car, ws = old_car((0.45, 0.06, 0.6), tag="m")
     A, M = creditor(), hmat()
     five(M)
+    no_legs(M)
     smk = smoke(34)
     IN, STOP = 1.35, 1.85  # she arrives; the brakes
     POP, FIVE = 2.2, 2.62
