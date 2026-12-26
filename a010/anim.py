@@ -194,7 +194,7 @@ def s_win():
     R = random.Random(4); flowers([(-1.9 + R.gauss(0, .35), 1.1 + R.uniform(-.12, .06), 2.6 + R.gauss(0, .5)) for _ in range(230)], .07, [(.8, .06, .35), (.75, .1, .45), (.08, .28, .06)], 3); palm((2.6, .4, 0), 4.6, 2, .3); a, k = who("hero"), who("khalti"); l = tr(ladle())
     def pose(t):
         u = t - 21.96; J = .5
-        if u < J: q = u / J; a.root((.0, mix(1.55, .05, q), .55 + .65 * 4 * q * (1 - q) * .75 - .55 * q), 0, (-.25 + .5 * q, 0)); a.spine(.2); [a.leg(sd, (g * .14, -.38 + .5 * (g < 0) * q, .42 - .25 * q - 0 * g), toe=0, pitch=.2) for sd, g in (("L", 1), ("R", -1))]; [a.arm(sd, (g * .3, -.36, 1.3), pole=(g, .4, -.2), f=(g * .4, -.3, 1), n=(0, -1, 0), curl=.1) for sd, g in (("L", 1), ("R", -1))]
+        if u < J: q = u / J; a.root((.0, mix(1.55, .05, q), .37 * (1 - q) + .3 * sin(pi * q) ** 2), 0, (-.25 + .5 * q, 0)); a.spine(.2 + .5 * (1 - ez(q, .25, .7))); [a.leg(sd, (g * .14, -.38 + .5 * (g < 0) * q, mix(.6, .17, ez(q, .15, 1))), toe=0, pitch=.2) for sd, g in (("L", 1), ("R", -1))]; [a.arm(sd, (g * .3, -.36, 1.3), pole=(g, .4, -.2), f=(g * .4, -.3, 1), n=(0, -1, 0), curl=.1) for sd, g in (("L", 1), ("R", -1))]
         else:
             v = u - J; ph = v * 2.6; y = .05 - 1.75 * v; a.root((.3 * v, y, .02 * abs(sin(ph * 2 * pi))), 0); a.spine(.16, .05 * sin(ph * 2 * pi)); a.walk(ph, .42, .26, .09); a.arm("R", (-.07, -.24, 1.02), pole=(-1, .3, -.4), f=(1, -.1, -.1), n=(0, 1, 0), curl=.25); a.arm("L", (.3, -.25 + .3 * sin(ph * 2 * pi), 1.2), pole=(1, .6, -.4), f=(0, -.6, .7), n=(-1, 0, 0), curl=.9)
         a.lookat((.1, -6, 1.4), .8); a.face(jaw=.55 + .15 * sin(t * 20), brow=1.7, lid=-.15, frown=0)
