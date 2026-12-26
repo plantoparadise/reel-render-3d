@@ -137,14 +137,14 @@ def s_cat1():
     def pose(t):
         r = ez(t, 9.3, 9.95); M = vm((-.36, -.12, .62), (-.02, -.12, .37), r) + V((.012 * sin(t * 14) * (t > 10.2), 0, 0)); L.location = M; cats(a, c, h, M, t, 0); hd = c.matrix_world @ V((0, -.08, .42)) if 0 else V((.36, -.08, .42))
         c.rotation_euler = (0, 0, -.75); h.rotation_euler = (-.05 + .12 * ez(t, 10.2, 10.6), 0, -.1 - .35 * ez(t, 9.6, 10.0) + .5 * ez(t, 10.9, 11.1)); q = ez(t, 10.0, 10.3); a.lookat(vm((.3, -.1, .42), (-.1, -1.6, .8), 0), .75); a.face(smile=.8, brow=1.2 + .5 * q, jaw=.1 + talk(t, (9.7, 10.9)) * .4, lid=blink(t, .2))
-        camera(vm((.02, -2.15, .56), (.12, -1.95, .5), ez(t, 9.2, 11.4)), (.0, 0, .5), 40, 0, t)
+        camera(vm((.06, -2.25, .56), (.16, -2.05, .5), ez(t, 9.2, 11.4)), (.07, 0, .5), 39, 0, t)
     return pose
 def s_cat2():
     a, L = catset(); c, h = cat((.42, -.02, 0), -.75, paw=(-.17, -.2, .345)); tr(c, h); SCL.append(c); piv = V((.42, -.02, 0))
     def pose(t):
         p = kf(t, [(11.6, 0), (11.85, 1), (12.1, .75), (12.35, 1.25)]); yaw = -.75 - .1 * (1 - ez(t, 11.4, 11.8)) ; c.rotation_euler = (0, 0, yaw + .02 * p); c.location = piv + V((-.05 * p + .05, 0, 0)); b = quake(t, 12.52, .05); c.scale = (1 + b, 1 + b, 1 - b); pw = c.location + Matrix.Rotation(yaw, 3, "Z") @ V((-.17, -.2, .345)); M = pw + V((-.075, 0, .012)); L.location = M; cats(a, c, h, M, t, p)
         no = sin((t - 11.5) * 13) * .32 * (11.5 < t < 12.45); h.rotation_euler = (-.1 - .22 * ez(t, 12.5, 12.65) , .06, -.05 + no + .55 * ez(t, 12.75, 12.95)); a.lookat(vm((.3, -.1, .42), (.2, -1.9, .55), ez(t, 12.75, 12.95)), .8); a.face(brow=1.6, jaw=.25 + .25 * ez(t, 11.7, 11.9), smile=.0, lid=-.12 + blink(t, .1))
-        q = ez(t, 11.4, 13.3); camera(vm((.32, -1.3, .42), (.3, -1.12, .42), q), vm((.2, 0, .38), (.23, 0, .38), q), 37, .02, t)
+        q = ez(t, 11.4, 13.3); camera(vm((.32, -1.3, .42), (.3, -1.12, .42), q), vm((.23, 0, .4), (.27, 0, .4), q), 34, .02, t)
     return pose
 def corridor():
     skin_world(.2); pl = rough("plaster", (.78, .6, .36), .1, 1.6); til = tiled("wtile", "tile.png", .3, .3); fl = tiled("ftile", "damier.png", .55, .35); wd = pmat("doorm", (.03, .2, .42), .4, coat=.3); fr = pmat("dframe", (.85, .8, .7), .5)
@@ -181,9 +181,9 @@ def s_dead():
         a.head(.1 + .15 * pk, 0, .08); hd = a.H("head"); a.eyes(hd + (V((.5, -.6, 1.2)) if f < .5 else V((-.35, -.1, .5)))); a.face(jaw=.38 + .25 * f - .25 * ez(t, 21.4, 21.55), lid=.95 * (1 - max(.8 * pk, f)) - .12 * f, brow=.3 + 1.2 * f + .5 * pk)
         k.root((-.36, .62, -.5), .45); m = hd + V((-.02, -.07, .13)); cry = ez(t, 19.35, 19.6) * (1 - ez(t, 20.75, 21.0)); k.spine(.3 + .14 * f - .15 * cry, .05 * sin(t * 4) * cry)
         k.arm("L", vm((.2, -.32, 1.12), (.27, -.2, 1.62), cry) , pole=(1, .3, -.6), f=(.1, -.4, .9), n=(-.4, -.6, .1), curl=.2); w = vm(k.at((-.2, -.32, 1.1 + .45 * cry)), m + V((-.13, -.03, .1)), f); k.arm("R", w, pole=(-1, -.2, .2), f=(.7, .1, -.3) if f > .5 else (.4, .2, .8), n=(.2, .1, -.9) if f > .5 else (.3, -.9, 0), curl=1.1, thumb=.7, local=False); hold(k, "R", s, 0, .075, .03, vm((.3, .1, .9), (.8, -.05, -.45), f)); tipp = s.location + s.rotation_quaternion @ V((0, .003, -.122)); b.location = (0, 0, -1); s_g.location = tipp
-        k.lookat(vm(hd, (.1, -1.6, 2.0), cry * .6), .8 - .4 * f); f > .5 and k.eyes(hd); k.face(jaw=talk(t, (19.5, 20.5), (20.75, 21.7)), smile=.6 * f, brow=1.6 * (1 - f) + .5, lid=.35 * cry)
+        k.lookat(vm(hd, (.1, -1.6, 2.0), cry * .6), .8 - .4 * f); f > .5 and k.eyes(hd); k.face(jaw=min(1, talk(t, (19.45, 20.6), (20.69, 21.65)) * 1.7 + .12 * cry), smile=1.1 * f, frown=1.1 * cry, brow=1.7 * (1 - f) + .6, lid=.3 * cry)
         for h, x, yw, o in ((g, -.72, .2, 0), (u, .36, -.15, 1.2)): h.root((x, 1.3, 0), yw); h.stand(); h.spine(.12); nod = .16 * sin((t + o) * 4); o or [h.arm(sd, (q_ * .13, -.02, .72), pole=(0, 1, 0), f=(0, 0, -1), n=(-q_, 0, 0)) for sd, q_ in (("L", 1), ("R", -1))]; o and h.arm("L", (.1, -.24, 1.22), pole=(1, .3, -.6), f=(-.6, -.1, .6), n=(-.3, .9, 0), curl=.3); o and h.arm("R", (-.22, -.05, .9), f=(0, -.1, -1), n=(1, 0, 0)); h.head(nod * .9, .35, 0); h.face(frown=.9, brow=.4)
-        q = ez(t, 17.8, 21.9); camera(vm((.2, -2.1, 1.75), (.12, -1.45, 1.45), q), vm((-.02, .3, .62), (-.08, .45, .62), q), 32, 0, t)
+        z_, d_ = ez(t, 19.3, 19.62), ez(t, 20.82, 21.1); L_ = vm(vm((.2, -2.1, 1.75), (.17, -1.9, 1.68), ez(t, 17.8, 19.4)), vm((-.02, -1.05, 1.28), (-.05, -.95, 1.26), ez(t, 19.5, 20.9)), z_); A_ = vm((-.02, .3, .62), (-.27, .5, .82), z_); camera(vm(L_, (.05, -1.2, 1.2), d_), vm(A_, (-.12, .4, .42), d_), 32 + 3 * z_, 0, t)
     global s_g; s_g = cloud(120, .009, 7); return pose
 def s_win():
     skin_world(.1); clouds(); sun(4.5, (.5, -.75, .7)); wl = rough("ww", (.88, .85, .78), .06, 1.2); bl = pmat("blu", (.03, .16, .5), .4, coat=.3); st = pmat("stn", (.74, .62, .42), .8)
@@ -204,9 +204,9 @@ def s_win():
 CX = 2.0; CZ = -.1
 def carset(kz=True):
     skin_world(.35); street(); clouds(); sun(4.5, (-.5, -.7, .75)); r, sw = carin((CX, 0, CZ)); a, k = who("hero"), who("khalti"); [k.hide(n) for n in ("skirt", "apron", "belt", "waist")]; p = tr(potbig((0, 0, 0), 1.0)); l = tr(ladle()); l.scale = (1.3, 1.3, 1.3); X = CX - .2; z = CZ; lp = blob("lap", [((0, .8, .6), .17, (0, .45, .6), .15, .8), ((-.1, .45, .6), .12, (-.1, .4, .25), .11, 1), ((.1, .45, .6), .12, (.1, .4, .25), .11, 1), ((-.12, .42, .45), .1, (.12, .42, .45), .1, 1)], rough("lapm", (.05, .05, .09), .3, 9), None, .015, 8); tr(lp)
-    area((CX, -1.5, 1.7), (CX, .2, .9), .9, 48, (1, .95, .85)); area((CX - .1, .3, 1.34), (CX - .2, .7, .9), .3, 9, (1, .9, .75)); return a, k, p, l, lp
+    area((CX, -1.5, 1.7), (CX, .2, .9), .9, 48, (1, .95, .85)); area((CX - .1, .3, 1.34), (CX - .2, .7, .9), .3, 9, (1, .9, .75)); area((CX - .45, -1.3, 1.3), (CX - .05, .1, 1.2), .5, 13, (1, .93, .84)); return a, k, p, l, lp
 def aunt_car(k, p, l, lp, t, up, reach=0, tgt=None, wave=0):
-    dz = -.95 * (1 - up); X = CX - .2; z = CZ + dz; sit(k, X + .17 * reach, .82 - .48 * reach, 0, z + .5 + .04 * reach, lean=-.02 + .14 * reach, fy=-.35, floor=z + .2); [k.leg(sd, (g * .14, -.4, z + .2 - k.pos.z)) for sd, g in (("L", 1), ("R", -1))]; lp.location = (X + .17 * reach, -.48 * reach, z - .07 * reach); p.location = (X - .02 - .16 * reach, .4 + .1 * reach, z + .72); k.arm("L", vm((X + .26, .42, z + .84), (CX + .33, .1, CZ + 1.06), reach), pole=(1, .2, -.4), f=(-.2, -1, 0), n=(-1, .1, 0), curl=.5, local=False)
+    dz = -.95 * (1 - up); X = CX - .2; z = CZ + dz; sit(k, X + .17 * reach, .82 - .48 * reach, 0, z + .5 + .04 * reach, lean=-.02 + .14 * reach, fy=-.35, floor=z + .2); [k.leg(sd, (g * .14, -.4, z + .2 - k.pos.z)) for sd, g in (("L", 1), ("R", -1))]; lp.location = (X + .17 * reach, -.48 * reach, z + .04 * reach); p.location = (X - .02 - .16 * reach, .4 + .1 * reach, z + .72); k.arm("L", vm((X + .26, .42, z + .84), (CX + .33, .1, CZ + 1.06), reach), pole=(1, .2, -.4), f=(-.2, -1, 0), n=(-1, .1, 0), curl=.5, local=False)
     w = V((X - .24, .32, z + 1.12 + .03 * sin(t * 9) * wave)); ax = V((.12, .05, 1))
     if reach: w = vm(w, V(tgt) + V((-.49, .06, .05)), reach); ax = vm(ax, (.98, -.16, -.12), reach)
     k.arm("R", w, pole=(-1, .2, -.5), f=vm((.2, -.3, 1), (.8, -.5, .1), reach), n=vm((.8, -.4, 0), (.2, .3, -.9), reach), curl=1.25, thumb=.7, local=False); hold(k, "R", l, 0 + .4 * reach, axis=ax)
