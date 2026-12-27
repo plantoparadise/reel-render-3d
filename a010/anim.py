@@ -2,7 +2,7 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dar10 import *
 A = sys.argv[sys.argv.index("--") + 1:]; OUT, SC, SM, F0, F1 = A[1], int(A[2]), int(A[3]), int(A[4]), int(A[5]); STEP = int(A[6]) if len(A) > 6 else 1; FPS = 24
-FR = [("slam", 0), ("shba", 43), ("pour", 89), ("plate", 139), ("fill", 185), ("cat1", 222), ("cat2", 273), ("tip", 320), ("door", 357), ("dead", 428), ("win", 527), ("car", 568), ("kar", 635), ("end", 699)]
+FR = [("slam", 0), ("shba", 43), ("pour", 89), ("plate", 139), ("fill", 185), ("cat1", 222), ("cat2", 273), ("tip", 320), ("door", 357), ("dead", 428), ("win", 527), ("roll", 563), ("chase", 636), ("back", 690), ("sit", 714), ("end", 768)]
 name, S0, S1 = next((n, a, FR[i + 1][1]) for i, (n, a) in enumerate(FR[:-1]) if a <= F0 < FR[i + 1][1]); assert F1 < S1, (name, S1)
 HU, TR, SCL = [], [], []; T0 = S0 / FPS
 cl = lambda x, a=0., b=1.: max(a, min(b, x)); mix = lambda a, b, k: a + (b - a) * k
@@ -45,6 +45,47 @@ def waist(h):
     """closes the top of the skirt: no hole at her waist when she bends"""
     ap = h.ob["apron"]; W = [q.matrix_world @ v.co for q in (h.ob["skirt"], ap) for v in q.data.vertices]; top = max(v.z for v in W); E = [v for v in W if v.z > top - .05]; x0, x1, y0, y1 = min(v.x for v in E), max(v.x for v in E), min(v.y for v in E), max(v.y for v in E); print("WAIST", top, x0, x1, y0, y1)
     o = ell("waist", ((x0 + x1) / 2, (y0 + y1) / 2, top - .02), ((x1 - x0) / 2 + .002, (y1 - y0) / 2 + .002, .075), h.ob["skirt"].data.materials[0], None); boneit(h, o, h.ob["skirt"].parent_bone or "root"); h.ob["waist"] = o
+def kneel(h):
+    """real kneeling lower body (on her knees, sitting on her heels) under one long dress, in body axes"""
+    for n in ("skirt", "apron", "belt", "waist"): h.ob[n].hide_render = True
+    sm = h.ob["skirt"].data.materials[0]; ap = h.ob["apron"].data.materials[0]; r = em("kneel"); zw = max((h.ob["skirt"].matrix_world @ v.co).z for v in h.ob["skirt"].data.vertices) - .5; print("KNEELZ", zw, flush=True)
+    B = [((0, .0, zw - .01), .135, (0, .03, zw - .12), .165, .8), ((.075, .06, .3), .15, (-.075, .06, .3), .15, .95)]
+    for g in (1, -1): B += [((g * .085, .02, .3), .145, (g * .14, -.4, .15), .105, 1), ((g * .14, -.4, .13), .115, (g * .13, -.3, .08), .11, 1), ((g * .13, -.3, .09), .1, (g * .11, .24, .08), .085, 1.1)]
+    B += [((0, -.05, .24), .13, (0, -.36, .13), .09, 1), ((-.2, -.1, .05), .07, (.2, -.1, .05), .07, 2.2), ((-.13, .24, .06), .075, (.13, .24, .06), .075, 1.2)]
+    o = blob("kneelb", B, sm, r, .012, 10); me = o.data
+    for v in me.vertices:   # folds falling from the waist, and flat on the floor
+        c = v.co; a = math.atan2(c.y, c.x); k = cl((zw - .06 - c.z) / .3); v.co = c + v.normal * (.011 * k * sin(a * 11 + c.z * 9) + .006 * k * sin(a * 23 - c.z * 14)); v.co.z = max(.014, v.co.z)
+    import bmesh; bm = bmesh.new(); bm.from_mesh(me); bm.normal_update(); keep = lambda f: abs(f.calc_center_median().x) < .1 + .055 * cl((zw - f.calc_center_median().z) / .3) and f.calc_center_median().y < .0 and f.calc_center_median().z > .17 and (f.normal.y < -.15 or f.normal.z > .3)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep(f)], context="FACES"); [setattr(v, "co", v.co + v.normal * .007) for v in bm.verts]
+    for _ in range(12): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if v.is_boundary], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    m2 = bpy.data.meshes.new("kap"); bm.to_mesh(m2); bm.free(); m2.materials.clear(); m2.materials.append(ap); q = bpy.data.objects.new("kap", m2); bpy.context.scene.collection.objects.link(q); q.parent = r; s_ = q.modifiers.new("s", "SOLIDIFY"); s_.thickness = .006; s_.offset = 1; [setattr(p, "use_smooth", True) for p in m2.polygons]
+    return tr(r)
+BC, BR = V((0, -.03, 1.0)), .46
+def fat(h):
+    """shape key 'ball' on his clothes: everything near the belly is pushed out on a sphere, head arms and shins stay"""
+    h.bk, h.sc = [], 1
+    for k, o in h.ob.items():
+        if o.type != "MESH" or "eye" in k or "teeth" in k or "hair" in k or "mous" in k: continue
+        W = o.matrix_world; WI = W.inverted(); n = sum((W @ v.co - BC).length < BR for v in o.data.vertices); print("FAT", k, len(o.data.vertices), n, flush=True)
+        if n < 30: continue
+        if not o.data.shape_keys: o.shape_key_add(name="Basis")
+        kb = o.shape_key_add(name="ball"); off = -.04 if k == h.name else .022 if "shirt" in k else 0
+        for i, v in enumerate(o.data.vertices):
+            p = W @ v.co - BC; d = p.length; R = BR + off
+            if d < R + .12: q = max(R, R + .12 - .12 * math.exp(-max(0, d - R + .06) / .12) - .0) if d > R - .06 else R; kb.data[i].co = WI @ (BC + p.normalized() * max(d if d > R else 0, min(q, R + .06)))
+        vg = o.vertex_groups.get("spine03") or o.vertex_groups.new(name="spine03")   # the ball is stiff: it follows the back, not the thighs
+        for i, v in enumerate(o.data.vertices):
+            d = (W @ v.co - BC).length; w = 1 - ez(d, BR * .85, BR * 1.12)
+            if w <= 0: continue
+            G_ = [(g.group, g.weight) for g in v.groups]; T_ = sum(x for _, x in G_) or 1
+            for g, x in G_: o.vertex_groups[g].add([i], x / T_ * (1 - w), "REPLACE")
+            vg.add([i], w, "ADD")
+        h.bk.append(kb)
+    return h
+def ballpose(h, c, roll=0, yaw=0, side=0, sq=1):
+    """rigid roll: the whole posed body turns about the belly centre, which sits at world c"""
+    h.root0 = Matrix.Translation(V(c)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(side, 4, "Y") @ Matrix.Rotation(roll, 4, "X") @ Matrix.Diagonal((1 / sq ** .5, 1 / sq ** .5, sq, 1)) @ Matrix.Translation(-BC); h.c = {}; h.sc = sq
+def swell(h, k, f=None): [setattr(b, "value", k) for b in h.bk]; h.sw = k
 def idle(h, t, o=0, L=(.24, -.04, .93), R=(-.24, -.04, .93)):
     for sd, p, g in (("L", L, 1), ("R", R, -1)): h.arm(sd, V(p) + V((0, .008 * sin(t * 2 + o), .004 * sin(t * 2.6 + o))), pole=(g * .5, .8, -.2), f=(0, -.12, -1), n=(-g, 0, 0), curl=.3)
 def sit(h, x, y, yaw, seat=.45, lean=0, fx=.12, fy=-.42, sc=.1, floor=0, side=0):
@@ -174,59 +215,84 @@ def s_door():
         q = ez(t, 15.3, 17.6); camera(vm((-.3, -2.0, 1.45), (-.24, -.95, 1.42), q), vm((-.05, .6, 1.2), (-.03, .9, 1.24), q), 34, 0, t)
     return pose
 def s_dead():
-    skin_world(.2); dining(); lights(); a, k, g, u = who("hero"), who("khalti"), who("grandma"), who("uncle"); s = spoon(); b = tr(couscous((0, 0, 0), .06, .05, .07, 900, 2, None, 0)); [setattr(o, "hide_render", True) for o in b.children_recursive if o.name.split(".")[0] in ("veg", "veg2", "lm", "bn", "ft", "pep")]; pic("rugf", "carpet.png", (-.95, -1.3, .012), (.95, 1.1, .012), "z", r=.95); sm = bpy.data.materials.get("skirt") or k.ob["skirt"].data.materials[0]; ell("kn1", (-.3, .56, .03), (.34, .32, .17), sm, None); ell("kn2", (-.16, .42, .03), (.2, .24, .16), sm, None); area((0, -1.2, 2.7), (0, .2, 0), 1.2, 60, (1, .9, .76))
+    skin_world(.2); dining(); lights(); a, k, g, u = who("hero"), who("khalti"), who("grandma"), who("uncle"); s = spoon(); b = tr(couscous((0, 0, 0), .06, .05, .07, 900, 2, None, 0)); [setattr(o, "hide_render", True) for o in b.children_recursive if o.name.split(".")[0] in ("veg", "veg2", "lm", "bn", "ft", "pep")]; pic("rugf", "carpet.png", (-.95, -1.3, .012), (.95, 1.1, .012), "z", r=.95); kb_ = kneel(k); area((0, -1.2, 2.7), (0, .2, 0), 1.2, 60, (1, .9, .76))
     def pose(t):
         pk = kf(t, [(18.45, 0), (18.6, 1), (18.95, 1), (19.05, 0)]); f = ez(t, 20.95, 21.25); a.root((0, -.95, .13), 0, (-pi / 2, 0)); up = V((0, 0, 1))
         for sd, q in (("L", 1), ("R", -1)): a.leg(sd, V((q * .16, -.98, .1)), pole=(q * .5, 0, 1), toe=0, pitch=-pi / 2 + .25, local=False); a.arm(sd, V((q * (.42 + .05 * f), -.02 + .1 * f, .08 + .22 * f)), pole=(q, 0, .3), f=(q * .4, -1, .05 + .4 * f), n=(0, 0, -1 if q > 0 else -1), curl=.3, local=False)
         a.head(.1 + .15 * pk, 0, .08); hd = a.H("head"); a.eyes(hd + (V((.5, -.6, 1.2)) if f < .5 else V((-.35, -.1, .5)))); a.face(jaw=.38 + .25 * f - .25 * ez(t, 21.4, 21.55), lid=.95 * (1 - max(.8 * pk, f)) - .12 * f, brow=.3 + 1.2 * f + .5 * pk)
-        k.root((-.36, .62, -.5), .45); m = hd + V((-.02, -.07, .13)); cry = ez(t, 19.35, 19.6) * (1 - ez(t, 20.75, 21.0)); k.spine(.3 + .14 * f - .15 * cry, .05 * sin(t * 4) * cry)
+        k.root((-.36, .62, -.5), .45); kb_.location, kb_.rotation_euler = (-.36, .62, 0), (0, 0, .45); m = hd + V((-.02, -.07, .13)); cry = ez(t, 19.35, 19.6) * (1 - ez(t, 20.75, 21.0)); k.spine(.3 + .14 * f - .15 * cry, .05 * sin(t * 4) * cry)
         k.arm("L", vm((.2, -.32, 1.12), (.27, -.2, 1.62), cry) , pole=(1, .3, -.6), f=(.1, -.4, .9), n=(-.4, -.6, .1), curl=.2); w = vm(k.at((-.2, -.32, 1.1 + .45 * cry)), m + V((-.13, -.03, .1)), f); k.arm("R", w, pole=(-1, -.2, .2), f=(.7, .1, -.3) if f > .5 else (.4, .2, .8), n=(.2, .1, -.9) if f > .5 else (.3, -.9, 0), curl=1.1, thumb=.7, local=False); hold(k, "R", s, 0, .075, .03, vm((.3, .1, .9), (.8, -.05, -.45), f)); tipp = s.location + s.rotation_quaternion @ V((0, .003, -.122)); b.location = (0, 0, -1); s_g.location = tipp
         k.lookat(vm(hd, (.1, -1.6, 2.0), cry * .6), .8 - .4 * f); f > .5 and k.eyes(hd); k.face(jaw=min(1, talk(t, (19.45, 20.6), (20.69, 21.65)) * 1.7 + .12 * cry), smile=1.1 * f, frown=1.1 * cry, brow=1.7 * (1 - f) + .6, lid=.3 * cry)
         for h, x, yw, o in ((g, -.72, .2, 0), (u, .36, -.15, 1.2)): h.root((x, 1.3, 0), yw); h.stand(); h.spine(.12); nod = .16 * sin((t + o) * 4); o or [h.arm(sd, (q_ * .13, -.02, .72), pole=(0, 1, 0), f=(0, 0, -1), n=(-q_, 0, 0)) for sd, q_ in (("L", 1), ("R", -1))]; o and h.arm("L", (.1, -.24, 1.22), pole=(1, .3, -.6), f=(-.6, -.1, .6), n=(-.3, .9, 0), curl=.3); o and h.arm("R", (-.22, -.05, .9), f=(0, -.1, -1), n=(1, 0, 0)); h.head(nod * .9, .35, 0); h.face(frown=.9, brow=.4)
         z_, d_ = ez(t, 19.3, 19.62), ez(t, 20.82, 21.1); L_ = vm(vm((.2, -2.1, 1.75), (.17, -1.9, 1.68), ez(t, 17.8, 19.4)), vm((-.02, -1.05, 1.28), (-.05, -.95, 1.26), ez(t, 19.5, 20.9)), z_); A_ = vm((-.02, .3, .62), (-.27, .5, .82), z_); camera(vm(L_, (.05, -1.2, 1.2), d_), vm(A_, (-.12, .4, .42), d_), 32 + 3 * z_, 0, t)
     global s_g; s_g = cloud(120, .009, 7); return pose
-def s_win():
-    skin_world(.1); clouds(); sun(4.5, (.5, -.75, .7)); wl = rough("ww", (.88, .85, .78), .06, 1.2); bl = pmat("blu", (.03, .16, .5), .4, coat=.3); st = pmat("stn", (.74, .62, .42), .8)
+def outside():
+    wl = rough("ww", (.88, .85, .78), .06, 1.2); bl = pmat("blu", (.03, .16, .5), .4, coat=.3); st = pmat("stn", (.74, .62, .42), .8)
     box("pav", (-6, -7, -.05), (6, 1.3, 0), tiled("pave", "pave.png", .62, .55), bev=0)
     for lo, hi in (((-5, 0), (-.62, 4.4)), ((.62, 0), (5, 4.4)), ((-.62, 0), (.62, .95)), ((-.62, 2.3), (.62, 4.4))): box("w", (lo[0], 1.2, lo[1]), (hi[0], 1.4, hi[1]), wl, bev=0)
     box("si", (-.74, 1.08, .88), (.74, 1.4, .97), st, bev=.01); box("li", (-.74, 1.12, 2.3), (.74, 1.4, 2.42), st, bev=.01); box("ro", (-5, 1.05, 4.3), (5, 1.4, 4.45), bl); box("in", (-1.6, 3.2, 0), (1.6, 3.3, 3), pmat("inw", (.75, .5, .25), .8), bev=0); area((0, 2.4, 2.8), (0, 2.2, 1), 1, 40, (1, .8, .5))
-    for s in (1, -1): r = em("sh", (s * .64, 1.18, 0)); r.rotation_euler = (0, 0, s * -.25); [box("shs", (min(0, s * .56), -.03, .99), (max(0, s * .56), .01, 2.28), bl, r)]; [box("shl", (min(s * .06, s * .5), -.045, 1.08 + .115 * q), (max(s * .06, s * .5), -.03, 1.14 + .115 * q), pmat("blu2", (.05, .24, .62), .4), r, .004) for q in range(10)]
-    R = random.Random(4); flowers([(-1.9 + R.gauss(0, .35), 1.1 + R.uniform(-.12, .06), 2.6 + R.gauss(0, .5)) for _ in range(230)], .07, [(.8, .06, .35), (.75, .1, .45), (.08, .28, .06)], 3); palm((2.6, .4, 0), 4.6, 2, .3); a, k = who("hero"), who("khalti"); l = tr(ladle())
+    SH_ = []
+    for s in (1, -1): SH_.append(em("sh", (s * .64, 1.18, 0))); r = SH_[-1]; r.rotation_euler = (0, 0, s * -.25); [box("shs", (min(0, s * .56), -.03, .99), (max(0, s * .56), .01, 2.28), bl, r)]; [box("shl", (min(s * .06, s * .5), -.045, 1.08 + .115 * q), (max(s * .06, s * .5), -.03, 1.14 + .115 * q), pmat("blu2", (.05, .24, .62), .4), r, .004) for q in range(10)]
+    R = random.Random(4); flowers([(-1.9 + R.gauss(0, .35), 1.1 + R.uniform(-.12, .06), 2.6 + R.gauss(0, .5)) for _ in range(230)], .07, [(.8, .06, .35), (.75, .1, .45), (.08, .28, .06)], 3); palm((2.6, .4, 0), 4.6, 2, .3)
+    return SH_
+def tuck(a, t, w=1, up=0):
+    """arms out, feet up in front: a ball with a man in it"""
+    a.root((0, 0, 0)); [a.leg(sd, (g * (.27 + .04 * sin(t * 17 + g)), -.24 + .06 * sin(t * 15 + 3 * g), .24 + .04 * sin(t * 19 + 2 * g)), pole=(g * .5, -1, .2), toe=g * .3, pitch=-.35) for sd, g in (("L", 1), ("R", -1))]
+    [a.arm(sd, vm((g * (.7 - .06 * w), -.12 + .1 * sin(t * 16 + g), 1.3 + .1 * w * sin(t * 21 + 2 * g)), (g * .32, -.3, 1.78), up), pole=(g, .3, -.5), f=vm((g, -.1, .4), (g * .1, -.2, 1), up), n=(0, -1, 0), curl=.1, thumb=0) for sd, g in (("L", 1), ("R", -1))]; swell(a, 1)
+HT, HH = .5, .36
+def hop(p):
+    """rolls by bouncing: belly, back, belly... -> height of the centre, roll"""
+    f = p % 1; return BR + HH * 4 * f * (1 - f), pi / 2 + pi * p
+def s_win():
+    skin_world(.1); clouds(); sun(4.5, (.5, -.75, .7)); outside(); n0, a, k = who("hero"), fat(who("hero")), who("khalti"); l = tr(ladle()); c = [cloud(160, .06, i) for i in range(4)]
+    for o in c: o.data.materials[0] = pmat("dust", (.85, .78, .66), .9)
     def pose(t):
         u = t - 21.96; J = .5
-        if u < J: q = u / J; a.root((.0, mix(1.55, .05, q), .37 * (1 - q) + .3 * sin(pi * q) ** 2), 0, (-.25 + .5 * q, 0)); a.spine(.2 + .5 * (1 - ez(q, .25, .7))); [a.leg(sd, (g * .14, -.38 + .5 * (g < 0) * q, mix(.6, .17, ez(q, .15, 1))), toe=0, pitch=.2) for sd, g in (("L", 1), ("R", -1))]; [a.arm(sd, (g * .3, -.36, 1.3), pole=(g, .4, -.2), f=(g * .4, -.3, 1), n=(0, -1, 0), curl=.1) for sd, g in (("L", 1), ("R", -1))]
+        if u < .36: q = u / J; n0.root((.0, mix(1.55, .05, q), .37 * (1 - q) + .3 * sin(pi * q) ** 2), 0, (-.25 + .5 * q, 0)); n0.spine(.2 + .5 * (1 - ez(q, .25, .7))); [n0.leg(sd, (g * .14, -.38 + .5 * (g < 0) * q, mix(.6, .17, ez(q, .15, 1))), toe=0, pitch=.2) for sd, g in (("L", 1), ("R", -1))]; [n0.arm(sd, (g * .3, -.36, 1.3), pole=(g, .4, -.2), f=(g * .4, -.3, 1), n=(0, -1, 0), curl=.1) for sd, g in (("L", 1), ("R", -1))]; n0.lookat((.1, -6, 1.4), .8); a.root((0, 0, -20))
         else:
-            v = u - J; ph = v * 2.6; y = .05 - 1.75 * v; a.root((.3 * v, y, .02 * abs(sin(ph * 2 * pi))), 0); a.spine(.16, .05 * sin(ph * 2 * pi)); a.walk(ph, .42, .26, .09); a.arm("R", (-.07, -.24, 1.02), pole=(-1, .3, -.4), f=(1, -.1, -.1), n=(0, 1, 0), curl=.25); a.arm("L", (.3, -.25 + .3 * sin(ph * 2 * pi), 1.2), pole=(1, .6, -.4), f=(0, -.6, .7), n=(-1, 0, 0), curl=.9)
-        a.lookat((.1, -6, 1.4), .8); a.face(jaw=.55 + .15 * sin(t * 20), brow=1.7, lid=-.15, frown=0)
-        w = bk(t, 22.62, 22.95, 1.1); k.root((-.26, 1.95 - .36 * w, .1 - .5 * (1 - w)), .1); k.spine(.35 * w); k.arm("L", (.3, -.32, 1.02), pole=(1, .3, .2), f=(0, -1, 0), n=(0, 0, -1), curl=.4); wv = .12 * sin(t * 12); k.arm("R", (-.25 + wv, -.3, 1.5), pole=(-1, .3, -.4), f=(.1, -.2, 1), n=(.5, -.8, 0), curl=1.25, thumb=.7); hold(k, "R", l, .2, axis=(wv * 2, -.2, 1)); k.lookat(a.H("head") + V((0, -.8, .2)), .8); k.face(jaw=.25 + .25 * abs(sin(t * 12)), brow=1.1, smile=.6)
-        camera(vm((.1, -4.1, 1.2), (-.05, -4.2, 1.35), ez(t, 22, 23.7)), vm((0, .8, 1.35), (.12, .4, 1.3), ez(t, 22.2, 23.4)), 38, 0, t, .012)
+            n0.root((0, 0, -20)); tuck(a, t); swell(a, 1 + .12 * math.exp(-(u - .4) * 14) * sin((u - .4) * 50) if u > .42 else mix(.35, 1, ez(u, .34, .46))); hit = .66
+            if u < hit: v = (u - .36) / (hit - .36); c_ = V((0, mix(.44, -.35, v), mix(1.28, BR, v * v))); ro, sq = .1 * (1 - v), 1
+            else: v = (u - hit); w = min(1, v / .13); sq = 1 - .3 * sin(pi * w) if v < .13 else 1 + .1 * math.exp(-(v - .13) * 9); v2 = max(0, v - .1); c_ = V((.35 * v2, -.35 - 2.2 * v2, BR * sq + 4.6 * v2 - 5.2 * v2 * v2)); ro = 7.5 * v2 * v2
+            ballpose(a, c_, ro, 0, 0, sq); a.sc = sq
+        [h.face(jaw=.55 + .15 * sin(t * 20) + .2 * (u > .4), brow=1.7, lid=-.15, frown=0) for h in (n0, a)]
+        for i, o in enumerate(c): q = pi / 2 * i + .6; v = u - .68; o.location = (cos(q) * (.3 + 1.6 * v), -.35 + sin(q) * (.25 + 1.2 * v), .04 + 1.2 * v - 3.2 * v * v) if v > 0 else (0, 0, -2)
+        w = bk(t, 22.5, 22.8, 1.1); k.root((-.26, 1.95 - .36 * w, .1 - .5 * (1 - w)), .1); k.spine(.35 * w); k.arm("L", (.3, -.32, 1.02), pole=(1, .3, .2), f=(0, -1, 0), n=(0, 0, -1), curl=.4); wv = .12 * sin(t * 12); k.arm("R", (-.25 + wv, -.3, 1.5), pole=(-1, .3, -.4), f=(.1, -.2, 1), n=(.5, -.8, 0), curl=1.25, thumb=.7); hold(k, "R", l, .2, axis=(wv * 2, -.2, 1)); k.lookat((0, -2, 1.2), .7); k.face(jaw=.3 + .2 * abs(sin(t * 12)), brow=1.5)
+        z_ = quake(t, 21.96 + .67, .05); camera(vm((.1, -4.1, 1.2), (-.05, -4.5, 1.3), ez(t, 22.2, 23.2)), vm((0, .8, 1.35), (.05, .4, 1.15), ez(t, 22.1, 22.7)) + V((0, 0, z_)), 38, 0, t, .012)
     return pose
-CX = 2.0; CZ = -.1
-def carset(kz=True):
-    skin_world(.35); street(); clouds(); sun(4.5, (-.5, -.7, .75)); r, sw = carin((CX, 0, CZ)); a, k = who("hero"), who("khalti"); [k.hide(n) for n in ("skirt", "apron", "belt", "waist")]; p = tr(potbig((0, 0, 0), 1.0)); l = tr(ladle()); l.scale = (1.3, 1.3, 1.3); X = CX - .2; z = CZ; lp = blob("lap", [((0, .8, .6), .17, (0, .45, .6), .15, .8), ((-.1, .45, .6), .12, (-.1, .4, .25), .11, 1), ((.1, .45, .6), .12, (.1, .4, .25), .11, 1), ((-.12, .42, .45), .1, (.12, .42, .45), .1, 1)], rough("lapm", (.05, .05, .09), .3, 9), None, .015, 8); tr(lp)
-    area((CX, -1.5, 1.7), (CX, .2, .9), .9, 48, (1, .95, .85)); area((CX - .1, .3, 1.34), (CX - .2, .7, .9), .3, 9, (1, .9, .75)); area((CX - .45, -1.3, 1.3), (CX - .05, .1, 1.2), .5, 13, (1, .93, .84)); return a, k, p, l, lp
-def aunt_car(k, p, l, lp, t, up, reach=0, tgt=None, wave=0):
-    dz = -.95 * (1 - up); X = CX - .2; z = CZ + dz; sit(k, X + .17 * reach, .82 - .48 * reach, 0, z + .5 + .04 * reach, lean=-.02 + .14 * reach, fy=-.35, floor=z + .2); [k.leg(sd, (g * .14, -.4, z + .2 - k.pos.z)) for sd, g in (("L", 1), ("R", -1))]; lp.location = (X + .17 * reach, -.48 * reach, z + .04 * reach); p.location = (X - .02 - .16 * reach, .4 + .1 * reach, z + .72); k.arm("L", vm((X + .26, .42, z + .84), (CX + .33, .1, CZ + 1.06), reach), pole=(1, .2, -.4), f=(-.2, -1, 0), n=(-1, .1, 0), curl=.5, local=False)
-    w = V((X - .24, .32, z + 1.12 + .03 * sin(t * 9) * wave)); ax = V((.12, .05, 1))
-    if reach: w = vm(w, V(tgt) + V((-.49, .06, .05)), reach); ax = vm(ax, (.98, -.16, -.12), reach)
-    k.arm("R", w, pole=(-1, .2, -.5), f=vm((.2, -.3, 1), (.8, -.5, .1), reach), n=vm((.8, -.4, 0), (.2, .3, -.9), reach), curl=1.25, thumb=.7, local=False); hold(k, "R", l, 0 + .4 * reach, axis=ax)
-def drive(a, t, lean=-.1): sit(a, CX + .36, -.2, 0, CZ + .43, lean=lean, sc=.09, fy=-.5); [a.leg(sd, (g * .12, -.52, CZ + .2 - a.pos.z)) for sd, g in (("L", 1), ("R", -1))]; a.arm("L", (CX + .5, -.56, CZ + .93), pole=(1, .2, -.6), f=(-.1, -.4, .9), n=(-.3, -1, -.2), curl=.9, local=False)
-def s_car():
-    a, k, p, l, lp = carset()
+def s_roll():
+    skin_world(.65); street(); clouds(); sun(4.5, (.75, -.45, .65)); a, u = fat(who("hero")), who("uncle"); c, ch = cat((0, 0, 0), 0); tr(c, ch); c.scale = (1.25,) * 3; T0_ = 563 / 24; UY = 3.7
     def pose(t):
-        br = ez(t, 23.8, 24.4) * (1 - ez(t, 25.0, 25.4)); j = ez(t, 25.95, 26.05); up = bk(t, 25.7, 26.2, 1.0); drive(a, t, -.08 - .06 * br); a.arm("R", (CX + .3, -.36, CZ + .94 + .02 * br), pole=(-1, .2, -.6), f=(.35, .1, 1), n=(.1, 1, 0), curl=.2, local=False)
-        a.head(.05 - .1 * j, -.12 * br - .02, .1 * (1 - j)); a.eyes(None, -.42 * j, 0) if j > .3 else a.eyes((CX + .3, -2, 1.2)); a.face(lid=.95 * ez(t, 23.9, 24.1) * (1 - ez(t, 25.85, 25.95)) - .15 * j, smile=.9 * (1 - j), jaw=.12 + .25 * br * (1 - j) + talk(t, (24.45, 25.25)) * .6 * (1 - j) + .12 * j, brow=.8 + 1.0 * j)
-        aunt_car(k, p, l, lp, t, up); k.lookat(a.H("head") + V((-.1, -.4, .05)), .5); k.eyes((CX, -1.8, 1.15)); k.face(**{**KS, "jaw": .1})
-        q = ez(t, 23.7, 26.3); camera(vm((CX + .28, -1.95, 1.2), (CX + .12, -1.95, 1.22), ez(t, 25.5, 26.2)), vm((CX + .34, .2, 1.05), (CX + .14, .2, 1.05), ez(t, 25.5, 26.2)), mix(48, 42, q), 0, t)
+        v = t - T0_; p = v / HT + .5; z, ro = hop(p); y = 8.3 - pi * BR / HT * v; tuck(a, t); a.head(.2 * sin(t * 9), 0, 0); a.face(jaw=.7, brow=1.7, lid=-.15); ballpose(a, (.55, y, z - .12), ro, -.06)
+        cz = .24 * 1.25; yc = y + 2.1; pc = v * 2.9 / (pi * cz); fc = pc % 1; R_ = Matrix.Rotation(pi / 2 + pi * pc, 4, "X"); C_ = V((-.02, yc, cz + .22 * 4 * fc * (1 - fc) * .7)); c.rotation_mode = "QUATERNION"; c.rotation_quaternion = R_.to_quaternion(); c.location = C_ - R_.to_3x3() @ V((0, 0, cz)); ch.rotation_euler = (.1, 0, 0)
+        tc = T0_ + (8.3 + 2.1 - UY) / (pi * BR / HT); li = ez(t, tc - .42, tc - .2) * (1 - ez(t, tc + .22, tc + .42)); u.root((-.42, UY, 0), pi / 2); u.spine(-.05 * li); u.leg("R", (-.1, 0, 0), toe=-.15); u.leg("L", (.1, -.3 * li, .62 * li), toe=.15, pitch=-.15 * li); u.arm("L", (.1, -.24, 1.22), pole=(1, .3, -.6), f=(-.6, -.1, .6), n=(-.3, .9, 0), curl=.3); u.arm("R", (-.24, -.03, .88), f=(0, -.1, -1), n=(1, 0, 0))
+        fo = kf(t, [(tc - .45, 0), (tc - .3, 1), (tc + .3, 1), (tc + .55, 0)]); u.lookat(vm((.55, max(1.6, min(7, y)), .8), (0, max(2.6, min(5.5, yc)), .3), fo), .85); u.face(lid=.35 + blink(t, .4) * .6, brow=.1)
+        cy = kf(t, [(T0_, y if v < .01 else 8.1), (T0_ + 1.45, 3.9), (T0_ + 3.1, 3.55)]); camera((4.7, cy + .15, .95), (0, cy, .82), 38, 0, t, .012)
     return pose
-def s_kar():
-    a, k, p, l, lp = carset(); g = cloud(420, .013, 3)
+def s_chase():
+    skin_world(.65); street(); clouds(); sun(4.5, (.55, -.75, .6)); a, k = fat(who("hero")), who("khalti"); l = tr(ladle()); p = tr(potbig((0, 0, 0), .85)); T0_, T1_ = 636 / 24, 28.62; vy = pi * BR / HT; X = 2.3; g = tr(em("dummy"))
     def pose(t):
-        j = ez(t, 26.95, 27.2); f = ez(t, 27.95, 28.2); drive(a, t, -.08 - .12 * f); a.arm("R", vm((CX + .3, -.36, CZ + .94), (CX + .26, -.4, CZ + .86), f), pole=(-1, .2, -.6), f=(.35, -.1, 1), n=(.1, 1, 0), curl=.15, local=False)
-        a.head(-.62 * j, -.02 - .06 * f, 0); hd = a.H("head"); a.eyes(k.H("head") if f < .5 else (CX + .05, -1.9, 1.2)); a.face(jaw=.12 + .5 * j * (1 - ez(t, 28.3, 28.45)) + .1 * abs(sin(t * 13)) * (t > 28.45), brow=1.7, lid=-.15 + blink(t, .02) * (t > 28.4))
-        mo = (a.H("levator05.L") + a.H("levator05.R")) / 2 + V((-.01, -.045, -.005)); aunt_car(k, p, l, lp, t, 1, f, mo + V((0, 0, 0)), 1 - f); b_ = bowl(l); g.location = b_ + V((0, 0, .02))
-        k.lookat(vm(hd + V((-.1, -.35, .06)), (CX + .2, -1.4, 1.2), f), .6, roll=.08 * sin(t * 5)); k.eyes(hd + V((-.05, -.1, .06))); k.face(jaw=talk(t, (26.48, 27.1), (27.5, 28.2)) * 1.1, smile=1.2, brow=.9 + .4 * sin(t * 6), lid=-.1 + blink(t, .6))
-        q = ez(t, 26.4, 28.6); camera(vm((CX + .1, -1.85, 1.24), (CX + .12, -1.6, 1.23), q), vm((CX + .11, .2, 1.1), (CX + .14, .2, 1.1), q), 41, 0, t)
+        v = t - T0_; e = T1_ - t; tuck(a, t, 1, 0); a.head(.15 * sin(t * 9), 0, 0); a.face(jaw=.8, brow=1.8, lid=-.2)
+        if e > 0: pp = 4 + .5 - e / HT; y0_ = 0; z, ro = hop(pp + 0); ro = pi / 2 + pi * pp; y = -1.72 + vy * .62 * e; ballpose(a, (X + .5 * ez(e, 0, .45), y, z - .12 + .25 * ez(t, T1_ - .3, T1_)), ro)
+        else: ballpose(a, (X, -1.72 + .25 * -e * 24 * .2, .86), pi / 2 + pi * 4.5 - .0)
+        ph = t * 1.9; b_ = .05 * abs(sin(ph * 2 * pi)); yk = 2.0 - .5 * v; k.root((X - .36 - .1 * ez(e, .5, 0), yk, -.12 + b_), .1, (.14, 0)); k.spine(.12, .1 * sin(ph * 2 * pi)); k.walk(ph, .2, .1, .07); k.hide('wool_pants'); pt = k.at((.14, -.34, .95 + .02 * sin(ph * 4 * pi))); p.location = pt; p.rotation_euler = (0, .12 * sin(ph * 2 * pi), 0); k.arm("L", (.36, -.32, 1.03), pole=(1, .3, -.4), f=(-.6, -.7, .1), n=(-.7, .4, 0), curl=.6); wv = .1 * sin(t * 14); k.arm("R", (-.3 + wv, -.22, 1.62), pole=(-1, .3, -.3), f=(.1, -.3, 1), n=(.6, -.7, 0), curl=1.25, thumb=.7); hold(k, "R", l, .2, axis=(wv * 2, -.25, 1))
+        k.lookat((X, -2, .9), .7); k.face(jaw=talk(t, (26.65, 27.35), (27.5, 28.65)) * 1.5, brow=1.5, smile=.4, lid=-.1); sh_ = quake(t, T1_, .09); camera((X, -3.05, 1.12), (X - .02, 2, 1.0 + sh_), 34, sh_ * .6, t, .015)
+    return pose
+def s_back():
+    skin_world(.1); clouds(); sun(4.5, (.5, -.75, .7)); S_ = outside(); a = fat(who("hero")); T0_ = 690 / 24; [tr(o) for o in S_]
+    def pose(t):
+        v = t - T0_; q = v / .54; tuck(a, t, 1, 1); a.head(0, -.2, 0); a.face(jaw=.9, brow=1.8, lid=-.2); q_ = min(1.45, q); c_ = V((.0, mix(-2.9, 1.3, q_), mix(.9, 1.62, q_) + 1.1 * q_ * (1 - q_) if q_ < 1 else 1.62 - 4 * (q_ - 1))); ballpose(a, c_, -4 * pi * min(1, q) * 1.0, 0)
+        for o, s_ in zip(S_, (1, -1)): b = bk(t, T0_ + .72, T0_ + .84, .6) if t > T0_ + .72 else 0; o.rotation_euler = (0, 0, s_ * -.25 + s_ * (.25 - pi) * -1 * min(1.0, b) * -1)
+        sh_ = quake(t, T0_ + .83, .04); camera((.05, -4.4, 1.2), (.03, .4, 1.35 + sh_), 38, 0, t, .012)
+    return pose
+def s_sit():
+    setting(); dishes(); a, k = fat(who("hero")), who("khalti"); l = tr(ladle()); T0_ = 714 / 24; m = tr(couscous((-.02, -.08, 3), .26, .33, .2)); lathe("plate2", [(0, 0), (.12, 0), (.2, .025), (.197, .03), (.12, .008), (0, .008)], bpy.data.materials["porc"], None, 64, (-.02, -.08, .74)); s2 = pmat("plr", (.05, .22, .3), .45); chair(.3, 1.0, 0, s2)
+    def pose(t):
+        v = t - T0_; hit = .22; tuck(a, t if v < .5 else T0_ + .5, 0, 0); lu = ez(t, T0_ + 1.72, T0_ + 1.86); e_ = kf(t, [(T0_ + .62, 0), (T0_ + .8, 1), (T0_ + 1.5, 1), (T0_ + 1.66, 2)])
+        [a.arm(sd, (g * .6, -.3, 1.45 - .26 * ez(v, .3, .55)), pole=(g, .2, -.2), f=(-g * .5 * ez(v, .3, .55), -.5, .8 - 1.4 * ez(v, .3, .55)), n=(-g * .5, .8, -.3), curl=.2) for sd, g in (("L", 1), ("R", -1))]
+        z = BR + .36 + (3.2 * (1 - v / hit) * (1 - v / hit) * .35 + 1.0 * (1 - v / hit) if v < hit else 0); w = v - hit; sq = 1 - .28 * math.exp(-w * 8) * cos(w * 26) if w > 0 else 1.06
+        a.head(-.5 * (e_ if e_ < 1 else 2 - e_), .05 - .55 * lu, 0); a.face(jaw=.1 + .55 * (v < .45) + .6 * lu, brow=.6 + 1.1 * lu, lid=(.3 - .5 * lu) + blink(t, .3), frown=.5 * (1 - lu)); a.eyes(None, 0, -.5 * lu); ballpose(a, (.3, .98, (BR * sq + .36) if w > 0 else z), 0, 0, 0, sq); a.sc = sq
+        k.root((-.5, .6, 0), .45); k.spine(.16 + .06 * ez(v, .7, .9)); k.stand(.12); k.arm("L", (.12, -.36, 1.0), pole=(1, .3, -.6), f=(.1, -.9, .3), n=(-.2, .1, 1), curl=.15); k.arm("R", (-.22, -.26, 1.3 + .02 * sin(t * 9)), pole=(-1, .3, -.7), f=(.25, -.45, .85), n=(.8, -.3, 0), curl=1.25, thumb=.7); hold(k, "R", l, .2, axis=(-.1, -.15, 1)); k.lookat(a.H("head") + V((-.1, -.35, .05)), .75, roll=.1 * sin(t * 3)); k.face(**{**KS, "jaw": talk(t, (30.38, 31.35)) * .8, "lid": -.1 + blink(t, .9)})
+        d = t - (T0_ + 1.95); m.location.z = 2.35 - 2.2 * d if d > 0 else 3.4; camera(vm((.03, -2.5, 1.46), (.02, -2.35, 1.44), ez(t, T0_, 32)), (-.05 + quake(t, T0_ + hit, .02), .2, 1.13 + quake(t, T0_ + hit, .04)), 40, 0, t)
     return pose
 # ================================================================== bake + render
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -235,7 +301,7 @@ bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"; os.make
 want = list(range(F0, F1 + 1, STEP)); need = sorted({g for f in want for g in (f - 1, f, f + 1)}); TR = list(dict.fromkeys(TR))
 for f in need:
     pose(max(S0, min(S1 - 1, f)) / FPS)
-    for h in HU: h.key(f)
+    for h in HU: h.key(f); [b.keyframe_insert('value', frame=f) for b in getattr(h, 'bk', [])]; hasattr(h, 'bk') and (setattr(h.r, 'scale', (1 / h.sc ** .5, 1 / h.sc ** .5, h.sc)), h.r.keyframe_insert('scale', frame=f))
     for o in TR:
         if o.rotation_mode == "QUATERNION":
             q = o.rotation_quaternion.copy()
