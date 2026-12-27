@@ -2,7 +2,7 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dar10 import *
 A = sys.argv[sys.argv.index("--") + 1:]; OUT, SC, SM, F0, F1 = A[1], int(A[2]), int(A[3]), int(A[4]), int(A[5]); STEP = int(A[6]) if len(A) > 6 else 1; FPS = 24
-FR = [("slam", 0), ("shba", 43), ("pour", 89), ("plate", 139), ("fill", 185), ("cat1", 222), ("cat2", 273), ("tip", 320), ("door", 357), ("dead", 428), ("win", 527), ("roll", 563), ("chase", 636), ("back", 690), ("sit", 714), ("end", 768)]
+FR = [("slam", 0), ("shba", 43), ("pour", 89), ("plate", 139), ("fill", 185), ("cat1", 222), ("cat2", 273), ("tip", 320), ("door", 357), ("dead", 428), ("win", 527), ("roll", 563), ("end", 653)]
 name, S0, S1 = next((n, a, FR[i + 1][1]) for i, (n, a) in enumerate(FR[:-1]) if a <= F0 < FR[i + 1][1]); assert F1 < S1, (name, S1)
 HU, TR, SCL = [], [], []; T0 = S0 / FPS
 cl = lambda x, a=0., b=1.: max(a, min(b, x)); mix = lambda a, b, k: a + (b - a) * k
@@ -260,39 +260,16 @@ def s_win():
         z_ = quake(t, 21.96 + .67, .05); camera(vm((.1, -4.1, 1.2), (-.05, -4.5, 1.3), ez(t, 22.2, 23.2)), vm((0, .8, 1.35), (.05, .4, 1.15), ez(t, 22.1, 22.7)) + V((0, 0, z_)), 38, 0, t, .012)
     return pose
 def s_roll():
-    skin_world(.65); street(); clouds(); sun(4.5, (.75, -.45, .65)); a, u = fat(who("hero")), who("uncle"); c, ch = cat((0, 0, 0), 0); tr(c, ch); c.scale = (1.25,) * 3; T0_ = 563 / 24; UY = 3.7
+    skin_world(.65); street(); clouds(); sun(4.5, (.75, -.45, .65)); a, u, k = fat(who("hero")), who("uncle"), who("khalti"); k.hide("wool_pants"); l = tr(ladle()); l.scale = (1.15,) * 3; p = tr(potbig((0, 0, 0), .85)); g = cloud(420, .017, 3); fl = [cloud(26, .02, 11 + i) for i in range(6)]; T0_ = 563 / 24; UY = 3.7; vy = pi * BR / HT; TK = 26.3
     def pose(t):
-        v = t - T0_; p = v / HT + .5; z, ro = hop(p); y = 8.3 - pi * BR / HT * v; tuck(a, t); a.head(.2 * sin(t * 9), 0, 0); a.face(jaw=.7, brow=1.7, lid=-.15); ballpose(a, (.55, y, z - .12), ro, -.06)
-        cz = .24 * 1.25; yc = y + 2.1; pc = v * 2.9 / (pi * cz); fc = pc % 1; R_ = Matrix.Rotation(pi / 2 + pi * pc, 4, "X"); C_ = V((-.02, yc, cz + .22 * 4 * fc * (1 - fc) * .7)); c.rotation_mode = "QUATERNION"; c.rotation_quaternion = R_.to_quaternion(); c.location = C_ - R_.to_3x3() @ V((0, 0, cz)); ch.rotation_euler = (.1, 0, 0)
-        tc = T0_ + (8.3 + 2.1 - UY) / (pi * BR / HT); li = ez(t, tc - .42, tc - .2) * (1 - ez(t, tc + .22, tc + .42)); u.root((-.42, UY, 0), pi / 2); u.spine(-.05 * li); u.leg("R", (-.1, 0, 0), toe=-.15); u.leg("L", (.1, -.3 * li, .62 * li), toe=.15, pitch=-.15 * li); u.arm("L", (.1, -.24, 1.22), pole=(1, .3, -.6), f=(-.6, -.1, .6), n=(-.3, .9, 0), curl=.3); u.arm("R", (-.24, -.03, .88), f=(0, -.1, -1), n=(1, 0, 0))
-        fo = kf(t, [(tc - .45, 0), (tc - .3, 1), (tc + .3, 1), (tc + .55, 0)]); u.lookat(vm((.55, max(1.6, min(7, y)), .8), (0, max(2.6, min(5.5, yc)), .3), fo), .85); u.face(lid=.35 + blink(t, .4) * .6, brow=.1)
-        cy = kf(t, [(T0_, y if v < .01 else 8.1), (T0_ + 1.45, 3.9), (T0_ + 3.1, 3.55)]); camera((4.7, cy + .15, .95), (0, cy, .82), 38, 0, t, .012)
-    return pose
-def s_chase():
-    skin_world(.65); street(); clouds(); sun(4.5, (.55, -.75, .6)); a, k = fat(who("hero")), who("khalti"); l = tr(ladle()); p = tr(potbig((0, 0, 0), .85)); T0_, T1_ = 636 / 24, 28.62; vy = pi * BR / HT; X = 2.3; g = tr(em("dummy"))
-    def pose(t):
-        v = t - T0_; e = T1_ - t; tuck(a, t, 1, 0); a.head(.15 * sin(t * 9), 0, 0); a.face(jaw=.8, brow=1.8, lid=-.2)
-        if e > 0: pp = 4 + .5 - e / HT; y0_ = 0; z, ro = hop(pp + 0); ro = pi / 2 + pi * pp; y = -1.72 + vy * .62 * e; ballpose(a, (X + .5 * ez(e, 0, .45), y, z - .12 + .25 * ez(t, T1_ - .3, T1_)), ro)
-        else: ballpose(a, (X, -1.72 + .25 * -e * 24 * .2, .86), pi / 2 + pi * 4.5 - .0)
-        ph = t * 1.9; b_ = .05 * abs(sin(ph * 2 * pi)); yk = 2.0 - .5 * v; k.root((X - .36 - .1 * ez(e, .5, 0), yk, -.12 + b_), .1, (.14, 0)); k.spine(.12, .1 * sin(ph * 2 * pi)); k.walk(ph, .2, .1, .07); k.hide('wool_pants'); pt = k.at((.14, -.34, .95 + .02 * sin(ph * 4 * pi))); p.location = pt; p.rotation_euler = (0, .12 * sin(ph * 2 * pi), 0); k.arm("L", (.36, -.32, 1.03), pole=(1, .3, -.4), f=(-.6, -.7, .1), n=(-.7, .4, 0), curl=.6); wv = .1 * sin(t * 14); k.arm("R", (-.3 + wv, -.22, 1.62), pole=(-1, .3, -.3), f=(.1, -.3, 1), n=(.6, -.7, 0), curl=1.25, thumb=.7); hold(k, "R", l, .2, axis=(wv * 2, -.25, 1))
-        k.lookat((X, -2, .9), .7); k.face(jaw=talk(t, (26.65, 27.35), (27.5, 28.65)) * 1.5, brow=1.5, smile=.4, lid=-.1); sh_ = quake(t, T1_, .09); camera((X, -3.05, 1.12), (X - .02, 2, 1.0 + sh_), 34, sh_ * .6, t, .015)
-    return pose
-def s_back():
-    skin_world(.1); clouds(); sun(4.5, (.5, -.75, .7)); S_ = outside(); a = fat(who("hero")); T0_ = 690 / 24; [tr(o) for o in S_]
-    def pose(t):
-        v = t - T0_; q = v / .54; tuck(a, t, 1, 1); a.head(0, -.2, 0); a.face(jaw=.9, brow=1.8, lid=-.2); q_ = min(1.45, q); c_ = V((.0, mix(-2.9, 1.3, q_), mix(.9, 1.62, q_) + 1.1 * q_ * (1 - q_) if q_ < 1 else 1.62 - 4 * (q_ - 1))); ballpose(a, c_, -4 * pi * min(1, q) * 1.0, 0)
-        for o, s_ in zip(S_, (1, -1)): b = bk(t, T0_ + .72, T0_ + .84, .6) if t > T0_ + .72 else 0; o.rotation_euler = (0, 0, s_ * -.25 + s_ * (.25 - pi) * -1 * min(1.0, b) * -1)
-        sh_ = quake(t, T0_ + .83, .04); camera((.05, -4.4, 1.2), (.03, .4, 1.35 + sh_), 38, 0, t, .012)
-    return pose
-def s_sit():
-    setting(); dishes(); a, k = fat(who("hero")), who("khalti"); l = tr(ladle()); T0_ = 714 / 24; m = tr(couscous((-.02, -.08, 3), .26, .33, .2)); lathe("plate2", [(0, 0), (.12, 0), (.2, .025), (.197, .03), (.12, .008), (0, .008)], bpy.data.materials["porc"], None, 64, (-.02, -.08, .74)); s2 = pmat("plr", (.05, .22, .3), .45); chair(.3, 1.0, 0, s2)
-    def pose(t):
-        v = t - T0_; hit = .22; tuck(a, t if v < .5 else T0_ + .5, 0, 0); lu = ez(t, T0_ + 1.72, T0_ + 1.86); e_ = kf(t, [(T0_ + .62, 0), (T0_ + .8, 1), (T0_ + 1.5, 1), (T0_ + 1.66, 2)])
-        [a.arm(sd, (g * .6, -.3, 1.45 - .26 * ez(v, .3, .55)), pole=(g, .2, -.2), f=(-g * .5 * ez(v, .3, .55), -.5, .8 - 1.4 * ez(v, .3, .55)), n=(-g * .5, .8, -.3), curl=.2) for sd, g in (("L", 1), ("R", -1))]
-        z = BR + .36 + (3.2 * (1 - v / hit) * (1 - v / hit) * .35 + 1.0 * (1 - v / hit) if v < hit else 0); w = v - hit; sq = 1 - .28 * math.exp(-w * 8) * cos(w * 26) if w > 0 else 1.06
-        a.head(-.5 * (e_ if e_ < 1 else 2 - e_), .05 - .55 * lu, 0); a.face(jaw=.1 + .55 * (v < .45) + .6 * lu, brow=.6 + 1.1 * lu, lid=(.3 - .5 * lu) + blink(t, .3), frown=.5 * (1 - lu)); a.eyes(None, 0, -.5 * lu); ballpose(a, (.3, .98, (BR * sq + .36) if w > 0 else z), 0, 0, 0, sq); a.sc = sq
-        k.root((-.5, .6, 0), .45); k.spine(.16 + .06 * ez(v, .7, .9)); k.stand(.12); k.arm("L", (.12, -.36, 1.0), pole=(1, .3, -.6), f=(.1, -.9, .3), n=(-.2, .1, 1), curl=.15); k.arm("R", (-.22, -.26, 1.3 + .02 * sin(t * 9)), pole=(-1, .3, -.7), f=(.25, -.45, .85), n=(.8, -.3, 0), curl=1.25, thumb=.7); hold(k, "R", l, .2, axis=(-.1, -.15, 1)); k.lookat(a.H("head") + V((-.1, -.35, .05)), .75, roll=.1 * sin(t * 3)); k.face(**{**KS, "jaw": talk(t, (30.38, 31.35)) * .8, "lid": -.1 + blink(t, .9)})
-        d = t - (T0_ + 1.95); m.location.z = 2.35 - 2.2 * d if d > 0 else 3.4; camera(vm((.03, -2.5, 1.46), (.02, -2.35, 1.44), ez(t, T0_, 32)), (-.05 + quake(t, T0_ + hit, .02), .2, 1.13 + quake(t, T0_ + hit, .04)), 40, 0, t)
+        v = t - T0_; z, ro = hop(v / HT + .5); y = 8.3 - vy * v; tuck(a, t); a.head(.2 * sin(t * 9), 0, 0); a.face(jaw=.7, brow=1.7, lid=-.15); ballpose(a, (.55, y, z - .12), ro, -.06)
+        yk = UY + 2.25 * (TK - t) + 5 * (t < 24.8); ph = t * 2.3; b_ = .06 * abs(sin(ph * 2 * pi)); k.root((.42, yk, -.12 + b_), .06, (.13, 0)); k.spine(.16, .07 * sin(ph * 2 * pi)); k.walk(ph, .3, .16, .08); pt = k.at((.2, -.3, .93 + .02 * sin(ph * 4 * pi))); p.location = pt; p.rotation_euler = (.1 * sin(ph * 4 * pi), 0, 0); k.arm("L", (.4, -.27, 1.02), pole=(1, .5, -.4), f=(-.6, -.7, .1), n=(-.7, .4, 0), curl=.6)
+        k.arm("R", (-.12, -.56, 1.36 + .03 * sin(ph * 4 * pi)), pole=(-1, .3, -.5), f=(.5, -.75, .3), n=(.6, .4, -.5), curl=1.25, thumb=.7); hold(k, "R", l, .2, axis=(.05, -1, .16 + .06 * sin(ph * 4 * pi))); q_ = bowl(l); g.location = q_ + V((0, 0, .03))
+        for i, o in enumerate(fl): w = (t * 1.7 + i / 6) % 1; o.location = q_ + V((.03 * sin(i * 2.4), .1 + 1.1 * w, .06 + .5 * w - 1.9 * w * w))
+        k.lookat((.5, yk - 3, 1.0), .8); k.face(jaw=.12, brow=1.2, smile=.9, lid=-.1)
+        tb, tk = T0_ + (8.3 - UY) / vy, TK; le = ez(t, tb - .3, tb - .05) * (1 - ez(t, tk + .3, tk + .6)); u.root((-.5, UY, 0), pi / 2); u.spine(-.13 * le); u.stand(.1); u.arm("L", (.1, -.24, 1.22), pole=(1, .3, -.6), f=(-.6, -.1, .6), n=(-.3, .9, 0), curl=.3); u.arm("R", (-.24, -.03, .88), f=(0, -.1, -1), n=(1, 0, 0))
+        fo = kf(t, [(tb + .45, 0), (tk - .4, 1)]); en = ez(t, tk + .55, tk + .72); tg = vm((.55, max(1.4, min(7, y)), .9), (.42, max(1.4, min(6.5, yk)), 1.4), fo); u.lookat(vm(tg, (4.7, UY - .1, 1.2), en), .85); u.face(lid=.3 + blink(t, .55) * .6, brow=.1 + .9 * en)
+        cy = kf(t, [(T0_, 8.1), (T0_ + 1.45, 3.95), (T0_ + 3.7, 3.6)]); camera((4.7, cy + .15, .95), (0, cy, .82), 38, 0, t, .012)
     return pose
 # ================================================================== bake + render
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
