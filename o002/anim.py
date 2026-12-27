@@ -161,7 +161,7 @@ def sh_75(s, t, f):  # 3.30-5.52  run away? with 75 hp? forget it
 def sh_turbo(s, t, f):  # 5.52-7.18  bonnet pops, the turbo drops into the engine bay, bonnet shuts
     if f == s.f0 - 1: s.hd = bonnet(s.C); s.tb, s.tw = turbo(s.C["root"]); s.tb.scale = (.62,) * 3; q = area((-.5, -2.3, 1.9), (0, -1.2, .6), .5, 26, (1, .9, .78)); q.parent = s.C["root"]; q.visible_camera = q.visible_glossy = False
     T0, S = 6.0, 6.86; z = drop(t, T0, 1.9, .34); s.drive(f, 38 + 12 * ss(6.5, 7, t)); s.car(s.C, f, LX, -.5 * ss(6.8, 7.15, t), z=hit(t, T0, -.06) + hit(t, S, -.03), pitch=hit(t, T0, -.05) + .04 * ss(6.86, 7.0, t)); s.car(s.L, f, LX - .1, 6.2); s.flash(f, 0)
-    op = ss(5.5, 5.68, t) + max(0, hit(t, 5.68, .06, 7, 24)) - ss(6.7, S, t); key(s.hd, f, rot=(-1.0 * max(0, op), 0, 0)); key(s.tb, f, loc=(-.27, -1.33, .5 + z + max(0, hit(t, T0, .04, 5, 20))), rot=(.12 + .5 * z, 0, .9 * z)); key(s.tw, f, rot=(0, f * 1.3, 0)); 
+    op = ss(5.5, 5.68, t) + max(0, hit(t, 5.68, .06, 7, 24)) - ss(6.7, S, t); key(s.hd, f, rot=(-1.0 * max(0, op), 0, 0)); key(s.tb, f, loc=(-.27, -1.33, .5 - .16 * ss(6.62, 6.8, t) + z + max(0, hit(t, T0, .04, 5, 20))), rot=(.12 + .5 * z, 0, .9 * z)); key(s.tw, f, rot=(0, f * 1.3, 0)); 
     k = ss(6.62, 6.95, t); s.look(f, mixv(mixv((-1.75, -3.55, 1.85), (-1.45, -3.15, 1.62), ss(5.5, 6.6, t)), (-2.1, -4.7, .95), k), mixv((LX - .12, -1.15, .84), (LX, -.7, .95), k), 33, .3 + 4 * max(0, hit(t, T0, 1, 6, 0), .5 * hit(t, S, 1, 6, 0)))
     j = ss(6.0, 6.1, t); s.driver(f, brow=j, jaw=.6 * j * (1 - ss(6.5, 6.7, t)), smile=ss(6.4, 6.7, t), pitch=-.12 * j)
 def puffs(s, n, seed=1, name="smk", c=(.62, .52, .5), e=.62, al=.2):
