@@ -188,7 +188,7 @@ def _flush(B):
     for n, (vs, fs) in B.items():
         me = bpy.data.meshes.new("fac"); me.from_pydata(vs, [], fs); me.materials.append(bpy.data.materials[n]); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); bpy.context.scene.collection.objects.link(bpy.data.objects.new("fac", me))
 def sun(e, to, c=(1, .9, .74)):
-    l = bpy.data.lights.new("s", "SUN"); l.energy, l.color, l.angle = e, c, .012; o = bpy.data.objects.new("s", l); bpy.context.scene.collection.objects.link(o); o.rotation_euler = V(to).to_track_quat("Z", "Y").to_euler(); return o
+    l = bpy.data.lights.new("s", "SUN"); l.energy, l.color, l.angle = e, c, .07; o = bpy.data.objects.new("s", l); bpy.context.scene.collection.objects.link(o); o.rotation_euler = V(to).to_track_quat("Z", "Y").to_euler(); return o
 def clouds():
     w = bpy.context.scene.world.node_tree; bg = w.nodes["Background"]; tc = w.nodes.new("ShaderNodeTexCoord"); n = w.nodes.new("ShaderNodeTexNoise"); mp = w.nodes.new("ShaderNodeMapping"); r = w.nodes.new("ShaderNodeValToRGB"); mp.inputs["Scale"].default_value = (1.4, 1.4, 5); n.inputs["Scale"].default_value = 1.6; n.inputs["Detail"].default_value = 7
     w.links.new(tc.outputs["Generated"], mp.inputs[0]); w.links.new(mp.outputs[0], n.inputs["Vector"]); w.links.new(n.outputs[0], r.inputs[0]); e = r.color_ramp.elements; e[0].position, e[0].color, e[1].position, e[1].color = .48, (.16, .42, .9, 1), .68, (.95, .96, 1, 1); w.links.new(r.outputs[0], bg.inputs[0])

@@ -127,6 +127,29 @@ def dusk(ex=.1):
     mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"; L.new(r.outputs[0], mx.inputs[0]); L.new(g.outputs[0], mx.inputs[6]); L.new(c2.outputs[0], mx.inputs[7]); L.new(mx.outputs[2], bg.inputs[0]); bg.inputs[1].default_value = .85
     LK = (1.5, (.55, .62, .16), (1, .42, .2), .36); S.view_settings.look = "AgX - High Contrast"
     sun(*LK[:3]); bg.inputs[1].default_value = LK[3]
+    realsky(w, bg)
+
+
+def realsky(w, bg, turn=88, k=.17):
+    """a photographed sunset (kloppenheim_06_puresky, Poly Haven, CC0) for what the camera and the reflections see; the painted sky keeps lighting the scene"""
+    N, L = w.nodes, w.links; tc = N.new("ShaderNodeTexCoord"); mp = N.new("ShaderNodeMapping"); mp.vector_type = "VECTOR"; mp.inputs["Rotation"].default_value = (0, 0, math.radians(-turn)); L.new(tc.outputs["Generated"], mp.inputs[0])
+    def f(op, *a):
+        n = N.new("ShaderNodeMath"); n.operation = op
+        for q, v in enumerate(a):
+            if isinstance(v, (int, float)): n.inputs[q].default_value = v
+            else: L.new(v, n.inputs[q])
+        return n.outputs[0]
+    nz = N.new("ShaderNodeVectorMath"); nz.operation = "NORMALIZE"; L.new(mp.outputs[0], nz.inputs[0]); s3 = N.new("ShaderNodeSeparateXYZ"); L.new(nz.outputs[0], s3.inputs[0]); H = 4232 / 8192   # the two files hold the sky down to 3 degrees under the horizon, left and right half
+    u = f("ADD", f("DIVIDE", f("ARCTAN2", s3.outputs[1], s3.outputs[0]), -2 * math.pi), .5); v = f("ADD", f("DIVIDE", f("ARCSINE", s3.outputs[2]), math.pi), .5); v = f("DIVIDE", f("SUBTRACT", v, 1 - H), H); T = []
+    for q in (0, 1):
+        cb = N.new("ShaderNodeCombineXYZ"); L.new(f("SUBTRACT", f("MULTIPLY", u, 2), q), cb.inputs[0]); L.new(v, cb.inputs[1]); t_ = N.new("ShaderNodeTexImage"); t_.image = bpy.data.images.load(os.path.join(HERE, "sky%d.exr" % q)); t_.image.colorspace_settings.name = "Linear Rec.709"; t_.interpolation, t_.extension = "Cubic", "EXTEND"; L.new(cb.outputs[0], t_.inputs[0]); T.append(t_)
+    im = N.new("ShaderNodeMix"); im.data_type = "RGBA"; L.new(f("GREATER_THAN", u, .5), im.inputs[0]); L.new(T[0].outputs[0], im.inputs[6]); L.new(T[1].outputs[0], im.inputs[7])
+    sp = N.new("ShaderNodeSeparateXYZ"); L.new(tc.outputs["Generated"], sp.inputs[0]); r = N.new("ShaderNodeValToRGB"); L.new(sp.outputs[2], r.inputs[0]); e = r.color_ramp.elements   # push it to the reel's dusk: warm low, deep blue high
+    e[0].position, e[0].color, e[1].position, e[1].color = 0, (1.0, .44, .17, 1), .62, (.26, .46, .95, 1)
+    for p_, c in ((.10, (1.0, .50, .26, 1)), (.24, (.80, .54, .50, 1)), (.40, (.42, .52, .82, 1))): q = e.new(p_); q.color = c
+    m = N.new("ShaderNodeMix"); m.data_type, m.blend_type = "RGBA", "MULTIPLY"; m.inputs[0].default_value = 1; L.new(im.outputs[2], m.inputs[6]); L.new(r.outputs[0], m.inputs[7])
+    b2 = N.new("ShaderNodeBackground"); L.new(m.outputs[2], b2.inputs[0]); b2.inputs[1].default_value = k; lp = N.new("ShaderNodeLightPath"); mx = N.new("ShaderNodeMath"); mx.operation = "MAXIMUM"; L.new(lp.outputs["Is Camera Ray"], mx.inputs[0]); L.new(lp.outputs["Is Glossy Ray"], mx.inputs[1])
+    s = N.new("ShaderNodeMixShader"); out = next(n for n in N if n.type == "OUTPUT_WORLD"); L.new(mx.outputs[0], s.inputs[0]); L.new(bg.outputs[0], s.inputs[1]); L.new(b2.outputs[0], s.inputs[2]); L.new(s.outputs[0], out.inputs[0])
 
 
 def merged(name, mats):
