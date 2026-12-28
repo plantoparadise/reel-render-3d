@@ -42,13 +42,26 @@ def tablewing(r):
     return g
 
 
+JF = .02   # the front strut stands on the roof, well behind the windscreen
+def roof(r, x, y):
+    """height of the car's own body at (x, y), car space"""
+    z = []; dg = bpy.context.evaluated_depsgraph_get(); dg.update()
+    for q in r.children:
+        if q.type == "MESH" and q.data.materials and q.data.materials[0].name.startswith("cpaint"):
+            me = q.data; M = q.matrix_basis; a = V((x, y, 3)); from_ = M.inverted() @ a
+            from mathutils.bvhtree import BVHTree
+            T = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices[:] for p in me.polygons]); h = T.ray_cast(from_, V((0, 0, -1)))[0]
+            if h: z.append((M @ h).z)
+    print("ROOF", round(x, 2), round(y, 2), [round(v, 3) for v in z]); return max(z) - .008 if z else 1.38
+
+
 def jet(r):
     """airliner engine on roof straps"""
     g = em("jet", (0, -.05, 2.3), r); ms = load("jet.glb", 2.7, -pi / 2); zc = max(bounds(o)[1].z for o in ms) / 2
     for o in ms: o.data.transform(Matrix.Translation((0, 0, -zc))); o.parent = g; [setattr(p, "use_smooth", True) for p in o.data.polygons]; o.data.set_sharp_from_angle(angle=.6)
     y = pmat("strap", (.9, .55, .02), .6); m = bpy.data.materials["rail"]
-    for yy in (-.62, .55):
-        for s in (1, -1): wire([(s * .5, yy, -.9), (s * .42, yy, -.35)], .035, m, g)
+    for yy in (JF, .55):
+        for s in (1, -1): wire([(s * .46, yy, roof(r, s * .46, yy - .05) - 2.3), (s * .42, yy, -.35)], .035, m, g); zf = roof(r, s * .46, yy - .05) - 2.3; box("foot", (s * .46 - .075, yy - .11, zf - .012), (s * .46 + .075, yy + .11, zf + .022), m, g, .008); [lathe("bolt", [(0, 0), (.014, 0), (.014, .014), (0, .014)], y, g, 6, (s * .46 + .045 * q, yy + .07 * w, zf + .022)) for q in (1, -1) for w in (1, -1)]
         wire([(.56 * cos(a), yy, .56 * sin(a)) for a in [-.75 + (2 * pi - 1.64 - .0) * i / 24 * 1 for i in range(25)]], .022, y, g)
     nac = pmat("nac", (.8, .81, .83), .22, metal=.9, coat=.5); q = lathe("nac", [(.5, -.55), (.53, -.6), (.56, -.55), (.6, -.3), (.6, .2), (.55, .55), (.53, .55), (.57, .2), (.54, -.3), (.5, -.55)], nac, g, 64); q.rotation_euler = (-pi / 2, 0, 0); q.location = (0, -.72, 0); return g
 

@@ -3,8 +3,8 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mods import *
 from mathutils import Quaternion as Q
-CUT = [round(t * 24) for t in (0, 2.44, 3.30, 5.52, 7.18, 8.86, 10.58, 12.04, 14.08, 16.0, 19.27, 21.07, 23.83, 24.87, 26.57, 28.55, 32.53, 34.11, 37.67, 44.59)]
-SH = 8 / 24; CUT = [c + 8 * (k > 5) for k, c in enumerate(CUT)]; CUT[-1] = 1045   # the longer "quatre roues motrices" pushes everything after it by 8 frames
+CUT = [round(t * 24) for t in (0, 2.44, 3.30, 5.52, 7.18, 8.86, 10.58, 12.04, 14.08, 16.0, 19.27, 21.07, 23.83, 24.87, 26.57, 28.55, 32.53, 34.11, 37.67, 40.25, 42.67, 49.59)]
+SH = 8 / 24; CUT = [c + 8 * (k > 5) for k, c in enumerate(CUT)]; CUT[-1] = 1165   # the longer "quatre roues motrices" pushes everything after it by 8 frames
 exp = math.exp
 def ss(a, b, t): x = max(0, min(1, (t - a) / (b - a))) if b != a else float(t >= a); return x * x * (3 - 2 * x)
 def lerp(a, b, k): return a + (b - a) * k
@@ -225,29 +225,30 @@ def sh_jet(s, t, f):  # 26.57-28.55
     for o in s.fm.children:
         if o.type == "LIGHT": val(o.data, "energy", f, 700 * g)
     s.look(f, mixv((-5.4, -5.2, 1.7), (-5.0, -5.6, 1.25), ss(26.6, 28.5, t)), (-.1, .75 - 1.0 * ss(I + .05, 28.5, t), 1.65), 27, .5 + 4 * max(0, hit(t, T0, 1, 6, 0)) + 2 * g); s.driver(f, jaw=.9 * ss(27.3, 27.4, t), brow=1, lid=-.3, pitch=-.2 * ss(26.9, 27.1, t) * (1 - g))
+def cabin_set(s, lo):
+    s.cup = cup(s.L["root"])
+    for q in s.L["root"].children:
+        if q.name.split(".")[0] == "shell":
+            bm = bmesh.new(); bm.from_mesh(q.data); bmesh.ops.delete(bm, geom=[p for p in bm.faces if (lambda c: c.y < -1.41 and c.z > 1.285 and abs(c.x) < .79)(p.calc_center_median())], context="FACES"); bm.to_mesh(q.data); bm.free()
+        if "interior_metal" in q.name: q.hide_render = True
+        if q.name.split(".")[0] in ("card", "wire"): [setattr(z, "hide_render", True) for z in [q, *q.children]]
+    dg = bpy.context.evaluated_depsgraph_get(); inv = s.L["root"].matrix_world; zs = []
+    for x, y in ((-.02, -1.36), (.06, -1.36), (-.1, -1.36), (-.02, -1.30), (-.02, -1.44)):
+        hz = [q for q in s.L["root"].children_recursive if q.type == "MESH" and "interior" in q.name]
+        for q in hz:
+            ok, p_, n_, i_ = q.ray_cast(q.matrix_local.inverted() @ V((x, y, 1.6)), V((0, 0, -1)))
+            if ok: zs.append(round((q.matrix_local @ p_).z, 3))
+    print("DASH", zs); zt = 1.331; s.ch.location = (-.03, -1.45, zt + .012); s.ch.scale = (.84,) * 3
+    rug = pmat("rug", (.45, .02, .03), .95); ry = pmat("rugy", (.85, .5, .08), .9); g_ = em("rugr", (-.03, -1.45, zt), s.L["root"]); box("rg", (-.26, -.13, -.012), (.26, .11, .012), rug, g_, .006); [box("rl", (-.255, y_, -.011), (.255, y_ + .012, .0135), ry, g_, .001) for y_ in (-.11, -.06, .05, .085)]; [ell("tf", (-.25 + .02 * i, -.14, -.012), (.004, .018, .006), ry, g_) for i in range(26)]
+    s.ma = []; s.lamps = [area((lo.x + x, lo.y - 1.5, 1.8), (lo.x + x * .8, lo.y - .4, 1.5), .4, 6, c) for x, c in ((.55, (1, .78, .55)), (-.55, (1, .7, .5)))]; s.led = [area((lo.x + x, lo.y - .95, 1.8), (lo.x, lo.y, 1.5), .3, 0, c) for x, c in ((-.8, (1, .08, .5)), (.8, (.1, .35, 1)))]
+    for q in s.L["root"].children:
+        if q.name.split(".")[0] in ("rs", "lw", "lwb"): q.hide_render = True
+    [setattr(q, k, False) for q in s.lamps + s.led for k in ("visible_camera", "visible_glossy")]; s.kl.data.energy = 2; s.eyes_ = 1; s.eye = em("eye", (.215, -1.38, 1.99), s.L["root"]); st = pmat("string", (.5, .05, .05), .6); wire([(0, 0, .1), (0, 0, -.1)], .003, st, s.eye)
+    for r, c, y in ((.055, (.02, .08, .55), 0), (.038, (.9, .92, .95), -.006), (.024, (.2, .55, .85), -.011), (.012, (.01, .01, .02), -.016)): ell("ey", (0, y, -.13), (r * .75, .008, r * .75), pmat("eye%d" % int(r * 1000), c, .1, coat=1), s.eye)
+    for i in range(7): ell("tas", ((i - 3) * .005, 0, -.2), (.003, .003, .035), st, s.eye)
 def sh_cabin(s, t, f):  # 28.55-32.53  another planet in here
     lo = V((LX, 7, 0))
-    if f == s.f0 - 1:
-        s.cup = cup(s.L["root"])
-        for q in s.L["root"].children:
-            if q.name.split(".")[0] == "shell":
-                bm = bmesh.new(); bm.from_mesh(q.data); bmesh.ops.delete(bm, geom=[p for p in bm.faces if (lambda c: c.y < -1.41 and c.z > 1.285 and abs(c.x) < .79)(p.calc_center_median())], context="FACES"); bm.to_mesh(q.data); bm.free()
-            if "interior_metal" in q.name: q.hide_render = True
-            if q.name.split(".")[0] in ("card", "wire"): [setattr(z, "hide_render", True) for z in [q, *q.children]]
-        dg = bpy.context.evaluated_depsgraph_get(); inv = s.L["root"].matrix_world; zs = []
-        for x, y in ((-.02, -1.36), (.06, -1.36), (-.1, -1.36), (-.02, -1.30), (-.02, -1.44)):
-            hz = [q for q in s.L["root"].children_recursive if q.type == "MESH" and "interior" in q.name]
-            for q in hz:
-                ok, p_, n_, i_ = q.ray_cast(q.matrix_local.inverted() @ V((x, y, 1.6)), V((0, 0, -1)))
-                if ok: zs.append(round((q.matrix_local @ p_).z, 3))
-        print("DASH", zs); zt = 1.331; s.ch.location = (-.03, -1.45, zt + .012); s.ch.scale = (.84,) * 3
-        rug = pmat("rug", (.45, .02, .03), .95); ry = pmat("rugy", (.85, .5, .08), .9); g_ = em("rugr", (-.03, -1.45, zt), s.L["root"]); box("rg", (-.26, -.13, -.012), (.26, .11, .012), rug, g_, .006); [box("rl", (-.255, y_, -.011), (.255, y_ + .012, .0135), ry, g_, .001) for y_ in (-.11, -.06, .05, .085)]; [ell("tf", (-.25 + .02 * i, -.14, -.012), (.004, .018, .006), ry, g_) for i in range(26)]
-        s.ma = []; s.lamps = [area((lo.x + x, lo.y - 1.5, 1.8), (lo.x + x * .8, lo.y - .4, 1.5), .4, 6, c) for x, c in ((.55, (1, .78, .55)), (-.55, (1, .7, .5)))]; s.led = [area((lo.x + x, lo.y - .95, 1.8), (lo.x, lo.y, 1.5), .3, 0, c) for x, c in ((-.8, (1, .08, .5)), (.8, (.1, .35, 1)))]
-        for q in s.L["root"].children:
-            if q.name.split(".")[0] in ("rs", "lw", "lwb"): q.hide_render = True
-        [setattr(q, k, False) for q in s.lamps + s.led for k in ("visible_camera", "visible_glossy")]; s.kl.data.energy = 2; s.eyes_ = 1; s.eye = em("eye", (.215, -1.38, 1.99), s.L["root"]); st = pmat("string", (.5, .05, .05), .6); wire([(0, 0, .1), (0, 0, -.1)], .003, st, s.eye)
-        for r, c, y in ((.055, (.02, .08, .55), 0), (.038, (.9, .92, .95), -.006), (.024, (.2, .55, .85), -.011), (.012, (.01, .01, .02), -.016)): ell("ey", (0, y, -.13), (r * .75, .008, r * .75), pmat("eye%d" % int(r * 1000), c, .1, coat=1), s.eye)
-        for i in range(7): ell("tas", ((i - 3) * .005, 0, -.2), (.003, .003, .035), st, s.eye)
+    if f == s.f0 - 1: cabin_set(s, lo)
     s.drive(f, 33); s.car(s.C, f, LX, -9); s.car(s.L, f, LX, 7, jit=.8); s.flash(f, 0); sing = ss(30.75, 30.9, t); sip = ss(29.65, 29.85, t) - ss(30.45, 30.7, t); b = t * 2 * pi * 2.0; bob = .5 + .5 * sin(b)
     key(s.eye, f, rot=(.2 * sin(t * 5), .25 * sin(t * 4.3), .3 * sin(t * 2))); d = s.d; sit(d, .475, -.80, 0, .87, .43, -.05 + .03 * sing * bob, .11, -.46); sw = sing * sin(b / 2); d.spine(0, .1 * sw, 0); grip(d, "L", (.477, -1.29, 1.29), .2 + .25 * sw, .19); mo = d.H("head") + V((0, -.135, .0)); r0, r1 = V((.20, -1.2, 1.36)), V((mo.x - .13, mo.y - .06, mo.z - .075)); w = mixv(r0, r1, sip) + V((0, 0, .05 * sing * bob))
     d.arm("R", w, pole=(-.9, .2, -.7), f=mixv((.5, -.5, .4), (.85, .15, .45), sip), n=(.6, .3, .1) if sip < .5 else (.3, .6, .2), curl=.9, thumb=.5, local=False); key(s.cup, f, loc=d.palm("R", .075, .035) - V((0, 0, .045)), rot=(.7 * sip, .2 * sip, 0)); d.head(.1 + .12 * sw, -.05 - .16 * sing * bob - .12 * sip, .2 * sw); d.face(jaw=.85 * sing * abs(sin(b * .75)) + .12 * sip, lid=.25 + .7 * sing + .5 * sip, brow=max(sing, sip * .5), smile=.7); d.key(f)
@@ -267,16 +268,89 @@ def sh_wait(s, t, f):  # 32.53-34.11  the penny drops
     s.drive(f, 40); s.car(s.C, f, LX, 0, z=.015); s.car(s.L, f, LX - .1, 6.0); s.flash(f, float(int(t * 7) % 2 == 0)); m = ss(32.95, 33.05, t) - ss(33.45, 33.6, t); sh = ss(33.6, 33.72, t); key(s.fm, f, sc=(.35, .25 + .03 * sin(t * 60), .35))
     s.look(f, mixv((LX + .58, -2.0, 1.47), (LX + .5, -1.4, 1.33), ss(32.5, 34.0, t)), (LX + .36, .15, 1.14), 35, .15); s.driver(f, yaw=-.5 * m, pitch=-.1 * m, jaw=.3 * m + .25 * sh, brow=1 - .3 * sh, lid=-.25 * (1 - sh) + .25 * sh, smile=.7 * sh, roll=.15 * sh)
 def sh_pass(s, t, f):  # 34.11-37.67  indicator, move right, he goes by
-    if f == s.f0 - 1: s.ind = [glow("blink", (-.62, -1.78, .66), .3, (1, .36, .02), 3, s.C["root"]), glow("blink", (-.66, 1.75, .8), .3, (1, .36, .02), 3, s.C["root"])]
-    s.drive(f, 33); m = ss(34.75, 35.75, t); g = ss(35.35, 37.6, t); x = lerp(LX, RX, m); s.car(s.C, f, x, .3 * m, yaw=-.09 * sin(pi * m), roll=.02 * sin(pi * m)); y = lerp(6.0, -9.5, g ** 1.15); s.car(s.L, f, LX, y, pitch=.02 * ss(35.3, 35.8, t)); s.flash(f, float(t < 34.6 and int(t * 7) % 2 == 0) or float(36.1 < t < 36.5 and int(t * 9) % 2 == 0))
+    if f == s.f0 - 1: full(s, tb=False, wing=True, en=(0, 1.42, .72)); s.j = jet(s.C["root"]); s.fm = flame(s.j); s.ind = [glow("blink", (-.62, -1.78, .66), .3, (1, .36, .02), 3, s.C["root"]), glow("blink", (-.66, 1.75, .8), .3, (1, .36, .02), 3, s.C["root"])]
+    s.drive(f, 33); key(s.fm, f, sc=(.35, .22 + .03 * sin(t * 60), .35)); m = ss(34.75, 35.75, t); g = ss(35.35, 37.6, t); x = lerp(LX, RX, m); s.car(s.C, f, x, .3 * m, yaw=-.09 * sin(pi * m), roll=.02 * sin(pi * m)); y = lerp(6.0, -9.5, g ** 1.15); s.car(s.L, f, LX, y, pitch=.02 * ss(35.3, 35.8, t)); s.flash(f, float(t < 34.6 and int(t * 7) % 2 == 0) or float(36.1 < t < 36.5 and int(t * 9) % 2 == 0))
     on = 1 if ((t - 34.15) % .42) < .21 and t < 36.2 else .02; [key(o, f, sc=.3 * on) for o in s.ind]; s.ldriver(f, sing=.9, wave=1 if t > 35.6 else 0)
     s.look(f, mixv((-4.2, -9.4, 2.2), (-2.9, -10.6, 1.7), ss(34.1, 36.6, t)) + V((0, -1.6 * ss(36.2, 37.6, t), 0)), mixv((-.6, .6, 1.0), (-1.5, .2, 1.05), m), 31, .3); s.driver(f, yaw=lerp(-.25 * m, .75, ss(35.7, 36.0, t)) * (1 - ss(36.9, 37.2, t)), smile=.8, jaw=.2 * ss(35.9, 36.1, t))
 sh_pass.crew = True
-def sh_end(s, t, f):  # 37.67-41.3  peace... and another one
-    if f == s.f0 - 1: pass
-    y = lerp(62, 5.9, ss(38.0, 38.45, t)) + hit(t, 38.45, -.45, 6, 16); s.drive(f); s.car(s.C, f, LX, 0); s.car(s.L, f, LX - .1, y, pitch=hit(t, 38.45, -.05, 5, 18)); s.flash(f, float(37.8 < t < 39.6 and int(t * 9) % 2 == 0)); sc = ss(38.45, 38.6, t)
-    s.look(f, mixv((-2.5, -5.4, .72), (-2.9, -6.3, .75), ss(37.7, 41, t)), mixv((.15, -.25, 1.05), (.15, .9, 1.12), ss(38.05, 38.45, t)), 30, .4 + 2 * max(0, hit(t, 38.45, 1, 5, 0))); s.driver(f, yaw=.14 * sin(t * 4.2) * (1 - sc) - .1 * sc, smile=.8 * (1 - sc), lid=.45 * (1 - sc) - .1 * sc, frown=sc, jaw=.35 * sc, pitch=-.06 * sc)
-SHOTS = [sh_open, mirror_shot(8.4), sh_75, sh_turbo, sh_spin, sh_4x4, mirror_shot(7.6), sh_pops, sh_proud, sh_v12, sh_wheelie, sh_wing, sh_350, mirror_shot(6.8, crazy=1), sh_jet, sh_cabin, sh_wait, sh_pass, sh_end]
+def shades(s):
+    """black sunglasses, built in the head's own space (facing -Y, origin between the eyes)"""
+    g = em("shades", (0, 0, 0), s.L["root"]); k = pmat("shd", (.004, .004, .005), .08, coat=1); au = pmat("shg", (.85, .55, .14), .2, metal=1)
+    for x in (1, -1):
+        me = bpy.data.meshes.new("sl"); P = [(.006, .015), (.058, .017), (.061, .004), (.052, -.021), (.034, -.027), (.016, -.021), (.007, -.004)]; n = len(P); vs = [(x * a, -.002 + .16 * a * a * 3, b) for a, b in P] + [(x * a, .004 + .16 * a * a * 3, b) for a, b in P]
+        me.from_pydata(vs, [], [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); me.materials.append(k); o = bpy.data.objects.new("sl", me); bpy.context.scene.collection.objects.link(o); o.parent = g; q = o.modifiers.new("b", "BEVEL"); q.width, q.segments = .002, 3
+        wire([(x * .058, .001, .012), (x * .073, .03, .012), (x * .079, .10, .004)], .0028, au, g)
+    box("br", (-.010, -.003, .009), (.010, .003, .015), au, g, .001); return g
+def wear(s, f, up=0.0, tilt=0.0):
+    """put the shades on the driver's nose; up = metres above it, tilt = slid down the nose"""
+    d = s.d; R = d.W("head").to_quaternion() @ d.b["head"].matrix_local.to_quaternion().inverted(); e = (d.H("eye.L") + d.H("eye.R")) / 2
+    key(s.sg, f, loc=e + R @ V((0, -.034, .002 - .012 * tilt)) + V((0, 0, up)), rot=(R @ aa_(.35 * tilt + 5 * up)).to_euler())
+def aa_(a): return Q((1, 0, 0), a)
+def bossman(s, f, y=0, lean=0.0, steer=0.0, head=(0, 0, 0), arm=None, out=None, **face):
+    """the louage driver in race mode. arm = right hand pose, out = left hand pose, else both on the wheel; lean = body into the bend (+ = to his left)"""
+    d = s.d; sit(d, .475 + face.pop("dx", 0), -.80, 0, .87, .43, face.pop("fwd", -.05), .11, -.46); d.spine(0, lean, 0)
+    if out: d.arm("L", out[0], pole=out[3] if len(out) > 3 else (.6, .5, -.8), f=out[1], n=out[2], curl=out[4] if len(out) > 4 else .15, thumb=.1, local=False)
+    else: grip(d, "L", (.477, -1.29, 1.29), .2 + steer, .19)
+    if arm: d.arm("R", arm[0], pole=(-.9, .2, -.7), f=arm[1], n=arm[2], curl=arm[3], thumb=arm[4] if len(arm) > 4 else .1, local=False)
+    else: grip(d, "R", (.477, -1.29, 1.29), pi - .2 + steer, .19)
+    d.head(*head); d.face(**face); d.key(f)
+def crowd(s, f, t, lean, up=0.0):
+    """everybody thrown the same way in the bend; the cousin never wakes up; the aunties enjoy the ride"""
+    for i, (h, x, y, z) in enumerate(s.px):
+        l = lean * (1.25 if i == 0 else 1); sit(h, x, y, 0, .87 + z, .43 + z, 0, .07, -.4); h.spine(0, .75 * l, 0); hi = up if i in (2, 3) else 0; b = .04 * sin(t * 17 + i * 2)
+        for sd, g in (("L", 1), ("R", -1)):
+            p = mixv((x + g * .07, y - .34, 1.07 + z), h.H("head") + V((g * .21 + .05 * l, -.14, .04 + b)), hi); h.arm(sd, p, pole=(g, .4, -.3), f=mixv((-g, -.3, .01), (g * .15, -.1, 1), hi), n=mixv((0, .3, -1), (0, -1, 0), hi), curl=.25, local=False)
+        if i == 0: h.head(.12, -.38, .5 * l + .1); h.face(lid=1, jaw=.6 + .3 * sin(t * 2.8), brow=.2)
+        else: h.head(.1, .02, .55 * l); h.face(smile=.9, jaw=.75 * hi + .1, brow=.8 * hi, lid=.1)
+        h.key(f)
+def strip(s):
+    """the sun strip a man like this has on his windscreen"""
+    q = pic("strip", "boss.png", (-.62, 0, -.075), (.62, 0, .075), "-y", s.L["root"], .5); q.location = (0, -1.655, 1.775); q.rotation_euler = (-.86, 0, 0); return q
+def sh_race(s, t, f):  # 37.67-40.25  the driver thinks this is a race
+    lo = V((LX, 7, 0)); T0 = 37.67
+    if f == s.f0 - 1: cabin_set(s, lo); s.sg = shades(s)
+    u = t - T0; sw = sin(u * 2 * pi / 1.25 + .5) * (1 - .65 * ss(1.35, 1.75, u)); s.drive(f, 52); key(s.E, f, loc=(1.1 * sw, 52 * (t - (s.t0 + s.t1) / 2), 0)); s.car(s.C, f, LX, -30); s.car(s.L, f, LX, 7, jit=1.6, roll=.05 * sw, piv=(0, 0, .3)); s.flash(f, 0)
+    g = ss(1.15, 1.42, u); sh = ss(1.62, 1.85, u); tp = .5 + .5 * sin((u - 1.62) * 2 * pi * 2.1); co = ss(1.75, 1.95, u)
+    s.eye.location = (.62, -1.38, 1.99); key(s.eye, f, rot=(.1, 1.0 * sw, .3 * sw)); key(s.cup, f, loc=(-.03, -1.0, .2))
+    cz = V((.37, -1.13, 1.40)); arm = (cz + V((0, -.07 * tp, .01 * tp)), (.25, .95, .10), (.5, -.1, -.8), (.03, .95, .95, .95), .5) if sh > .5 else None
+    bossman(s, f, lean=.22 * sw, steer=-1.15 * sw * (1 - .6 * co), head=(lerp(.12 * sw, -.16, co), lerp(.10, -.10, co), .22 * sw + .10 * co), arm=arm, jaw=.55 * (1 - g) * abs(sw), lid=lerp(-.25, .1, g), frown=.8 * (1 - g), brow=co, smile=.95 * g, fwd=lerp(.12, -.08, g))
+    if sh > .02 and arm is None: pass
+    wear(s, f, up=.55 * max(0, (1.36 - u) / .5) if u < 1.36 else max(0, hit(u, 1.36, .012, 9, 26)))
+    if u < .86: s.sg.location.z += 0
+    s.driver(f); crowd(s, f, t, .30 * sw, up=1); s.smoker(f, -.30, 1 - ss(.2, .4, u) + ss(1.7, 1.9, u), 0, .6 * sw); uu = s.u; uu.key(f); s.ch.rotation_euler = (0, 0, 0); key(s.ch, f, rot=(0, .16 * sw, 0))
+    for o, ph, a_, b_, k in s.sm: key(o, f, loc=(0, 0, -5), sc=.001)
+    s.hosing(f); p = int(t * 6) % 2; val(s.led[0].data, "energy", f, 26 if p else 5); val(s.led[1].data, "energy", f, 5 if p else 30)
+    s.look(f, lo + mixv((.10, -2.14, 1.64), (.50, -1.86, 1.60), ss(1.05, 1.6, u)), lo + mixv((.09, -.8, 1.50), (.47, -.8, 1.53), ss(1.05, 1.6, u)), 21, .5 + .8 * abs(sw) * (1 - co) + 2 * max(0, hit(u, 1.36, 1, 7, 0)))
+sh_race.crew = True
+def openwin(s):
+    """his window is down"""
+    for q in s.L["root"].children:
+        if q.name.split(".")[0] == "shell":
+            bm = bmesh.new(); bm.from_mesh(q.data); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 1.30), plane_no=(0, 0, 1)); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 1.78), plane_no=(0, 0, 1)); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, -.76, 0), plane_no=(0, 1, 0))
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, -1.88, 1.31), plane_no=(0, 1, -1.2)); C = lambda f_: f_.calc_center_median(); bmesh.ops.delete(bm, geom=[p for p in bm.faces if C(p).x > .72 and 1.30 < C(p).z < 1.78 and C(p).y < -.76 and C(p).y - 1.2 * (C(p).z - 1.31) > -1.88], context="FACES"); bm.to_mesh(q.data); bm.free()
+def sh_two(s, t, f):  # 40.25-42.67  on two wheels, arm out: move right, the boss is passing
+    T0 = 40.25
+    if f == s.f0 - 1: full(s, tb=False, wing=True, en=(0, 1.42, .72)); s.j = jet(s.C["root"]); s.fm = flame(s.j); s.P = puffs(s, 44); s.sg = shades(s); strip(s); openwin(s)
+    u = t - T0; r = ss(.25, .8, u) * (1 + .05 * sin(u * 11)) - max(0, hit(u, .8, .06, 5, 14)); a = .40 * r; s.drive(f, 40); key(s.fm, f, sc=(.35, .22 + .03 * sin(t * 60), .35)); s.car(s.C, f, RX, 3.4 + .9 * u); x = lerp(-.9, -.25, ss(0, 1.2, u)) + .12 * sin(u * 5); y = lerp(9.5, .6, ss(0, 1.5, u))
+    s.car(s.L, f, x, y, roll=a, yaw=.12 * sin(u * 3.4 + .4), piv=(.84, 0, 0), jit=1); s.flash(f, float(u < .7 and int(t * 9) % 2 == 0))
+    blow(s.P, f, t, lambda q: (x + .84 + q * .1, y + (1.0 if q > 0 else -1.6), .1), .7, (.5, 5.5, .7), .8, on=ss(.2, .5, u)); wv = sin(u * 2 * pi * 2.3)
+    bossman(s, f, dx=.13, lean=.22 - .10 * r, steer=.35 * sin(u * 9), head=(.55, -.02, -.28 * r), out=((1.36, -.98, 1.60 + .09 * wv), (.35, -.35, .9 + .3 * wv), (-.5, -.85, .1), (.4, .6, -1)), smile=1, jaw=.35 + .3 * abs(wv), brow=.9); wear(s, f)
+    s.driver(f, yaw=.6, jaw=.7, brow=1, lid=-.3); s.smoker(f, -.50, .6); crowd(s, f, t, -.22 * r, up=ss(.2, .5, u))
+    for o, ph, q, b, k in s.sm: key(o, f, loc=(0, 0, -5), sc=.001)
+    s.look(f, mixv((3.0, -7.0, .62), (2.75, -5.7, .95), ss(0, 2.2, u)), mixv((-1.2, 1.5, 1.2), (-.42, .2, 1.33), ss(0, 1.4, u)), 29, .5 + 1.5 * ss(.7, 1.3, u) * (1 - ss(1.5, 2.2, u)))
+sh_two.crew = True
+def sh_boss(s, t, f):  # 42.67-48.2  he leans out and shows himself; the question comes up over him
+    T0 = 42.67
+    if f == s.f0 - 1:
+        full(s, tb=False, wing=True, en=(0, 1.42, .72)); s.j = jet(s.C["root"]); s.fm = flame(s.j); s.sg = shades(s); strip(s); openwin(s); q = area((2.6, -3.0, 1.9), (.7, -.9, 1.5), .8, 42, (1, .82, .62)); q.parent = s.L["root"]; q.visible_camera = q.visible_glossy = False
+    u = t - T0; s.drive(f, 36); key(s.fm, f, sc=(.35, .22 + .03 * sin(t * 60), .35)); s.car(s.C, f, RX, 11.5); s.car(s.L, f, LX - .2, 0, yaw=.02 * sin(u * 2.2), roll=.012 * sin(u * 4)); s.flash(f, 0); b = u * 2 * pi * 101 / 60 / 2; bob = sin(b); k = ss(.35, .7, u)
+    lo = ss(1.25, 1.5, u) - ss(2.0, 2.3, u)   # slides the shades down, looks at us, back up
+    ptg = ss(1.3, 1.5, u) - ss(2.6, 2.8, u); bossman(s, f, dx=.13, lean=.46 + .03 * bob, steer=.1 * bob, head=(lerp(.2, .62, k), .03 + .10 * lo + .05 * abs(bob), .10 * bob), out=(mixv((1.10, -1.02, 1.335), (1.30, -1.22, 1.40 + .02 * bob), ptg), mixv((.12, -1, -.1 + .12 * abs(bob)), (.42, -1, .03), ptg), mixv((-.1, .1, -1), (-.8, -.3, -.5), ptg), (.8, .6, -.4), (.12 * (1 - ptg), .12 + .8 * ptg, .12 + .83 * ptg, .12 + .83 * ptg)), smile=1, brow=.4 + .6 * lo, jaw=.12 + .12 * abs(bob), lid=.1 * (1 - lo), fwd=.02); wear(s, f, tilt=lo)
+    s.driver(f, brow=1); s.smoker(f, -.50, .5 + .5 * sin(u * 2)); crowd(s, f, t, .10 * bob, up=0)
+    for o, ph, q, b_, k_ in s.sm: key(o, f, loc=(0, 0, -5), sc=.001)
+    s.look(f, mixv((2.75, -4.4, 1.42), (2.35, -3.0, 1.54), ss(0, 3, u)), mixv((.55, -.7, 1.38), (.84, -.85, 1.45), ss(0, 3, u)), 31, .25)
+sh_boss.crew = True
+SHOTS = [sh_open, mirror_shot(8.4), sh_75, sh_turbo, sh_spin, sh_4x4, mirror_shot(7.6), sh_pops, sh_proud, sh_v12, sh_wheelie, sh_wing, sh_350, mirror_shot(6.8, crazy=1), sh_jet, sh_cabin, sh_wait, sh_pass, sh_race, sh_two, sh_boss]
 assert len(SHOTS) == len(CUT) - 1, (len(SHOTS), len(CUT))
 def build(i, sc, sm):
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"; s = Scene(i); fn = SHOTS[i]
